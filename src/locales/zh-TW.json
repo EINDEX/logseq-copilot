@@ -406,6 +406,12 @@
         "auto": "自動",
         "label": "語言"
       },
+      "sidebar": {
+        "inPage": "頁內側邊欄",
+        "pin": "釘選",
+        "pinHint": "網頁會為側邊欄讓出空間，側邊欄保持開啟。",
+        "title": "側邊欄"
+      },
       "title": "設定"
     },
     "templates": {
@@ -499,6 +505,9 @@
       "hoursAgo": "{{hours}} 小時前",
       "justNow": "剛剛",
       "notePlaceholder": "為這則醒目標示新增備註…"
+    },
+    "pin": {
+      "button": "釘選"
     }
   }
 }

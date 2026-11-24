@@ -406,6 +406,12 @@
         "auto": "自动",
         "label": "语言"
       },
+      "sidebar": {
+        "inPage": "页内侧边栏",
+        "pin": "固定",
+        "pinHint": "网页会为侧边栏让出空间，侧边栏保持打开。",
+        "title": "侧边栏"
+      },
       "title": "设置"
     },
     "templates": {
@@ -499,6 +505,9 @@
       "hoursAgo": "{{hours}} 小时前",
       "justNow": "刚刚",
       "notePlaceholder": "为这条高亮添加备注…"
+    },
+    "pin": {
+      "button": "固定"
     }
   }
 }

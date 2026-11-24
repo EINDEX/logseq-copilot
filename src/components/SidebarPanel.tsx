@@ -1,6 +1,15 @@
 import { useState, type ComponentType, type MouseEvent } from 'react';
 import { IconNotes, IconRefresh, IconSettings } from '@tabler/icons-react';
-import { Check, ChevronDown, FilePlus, LoaderCircle, Search, TextSelect, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  FilePlus,
+  LoaderCircle,
+  Pin,
+  Search,
+  TextSelect,
+  X,
+} from 'lucide-react';
 import { HighlightList } from '@/components/HighlightList';
 import { LogseqResultList } from '@/components/LogseqResultList';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -207,6 +216,34 @@ const TemplateMenu = ({ label, templates, shortcuts, disabled, container, onPick
   </DropdownMenu>
 );
 
+/** The pin of the in-page sidebar (SidebarPanelProps.pin). */
+export interface SidebarPin {
+  /** Pinned: the page makes room for the sidebar, in every tab. */
+  pinned: boolean;
+  onPinnedChange: (pinned: boolean) => void;
+}
+
+/** Pin, one click either way. */
+const PinButton = ({ pin }: { pin: SidebarPin }) => {
+  const { t } = useTranslation();
+  const { pinned } = pin;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={t('sidebar.pin.button')}
+      title={t('sidebar.pin.button')}
+      aria-pressed={pinned}
+      onClick={() => pin.onPinnedChange(!pinned)}
+      className={`h-7 w-7 p-0 hover:text-foreground ${
+        pinned ? 'text-foreground' : 'text-muted-foreground'
+      }`}
+    >
+      <Pin className={`h-4 w-4 ${pinned ? 'fill-current' : ''}`} />
+    </Button>
+  );
+};
+
 export interface SidebarPanelProps {
   /**
    * `loading` while the highlights of the page are being read, `unavailable`
@@ -247,6 +284,8 @@ export interface SidebarPanelProps {
    */
   onClipActionsPointerEnter?: () => void;
   onOpenSettings: () => void;
+  /** Shows a pin button in the header (the in-page sidebar). */
+  pin?: SidebarPin;
   /** Shows a close button in the header. */
   onClose?: () => void;
 }
@@ -276,6 +315,7 @@ export function SidebarPanel({
   canClipSelection,
   onClipActionsPointerEnter,
   onOpenSettings,
+  pin,
   onClose,
 }: SidebarPanelProps) {
   const { t } = useTranslation();
@@ -321,6 +361,7 @@ export function SidebarPanel({
           >
             <IconSettings className="h-4 w-4" stroke={1.75} />
           </Button>
+          {pin && <PinButton pin={pin} />}
           {onClose && (
             <Button
               variant="ghost"

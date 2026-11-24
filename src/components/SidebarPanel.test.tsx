@@ -7,6 +7,7 @@ const sendMessage = vi.hoisted(() => vi.fn());
 vi.mock('@/types/messaging', () => ({ sendMessage }));
 
 import { SidebarPanel, type SidebarPanelProps } from './SidebarPanel';
+import { i18n } from '@/i18n/react';
 import { useLogseqSearch, type LogseqSearch } from '@/hooks/use-logseq-search';
 import type { ClipActions } from '@/hooks/use-clip-actions';
 import type { PageRecallState } from '@/hooks/use-page-recall';
@@ -289,6 +290,44 @@ describe('SidebarPanel', () => {
       renderPanel();
 
       expect(closeButton()).toBeNull();
+    });
+
+    it('has no pin button without pin (the browser sidebar)', () => {
+      renderPanel();
+
+      expect(screen.queryByRole('button', { name: 'Pin' })).toBeNull();
+    });
+
+    it('has a pin button with pin, pressed while pinned', () => {
+      const onPinnedChange = vi.fn();
+      const { unmount } = renderPanel({ pin: { pinned: false, onPinnedChange } });
+      const pin = screen.getByRole('button', { name: 'Pin' });
+      expect(pin.getAttribute('aria-pressed')).toBe('false');
+
+      fireEvent.click(pin);
+      expect(onPinnedChange).toHaveBeenCalledWith(true);
+
+      unmount();
+      renderPanel({ pin: { pinned: true, onPinnedChange } });
+      expect(screen.getByRole('button', { name: 'Pin' }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+      expect(onPinnedChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it.each([
+      ['zh-CN', '固定'],
+      ['zh-TW', '釘選'],
+    ])('names the pin in %s', async (language, pinName) => {
+      await act(() => i18n.changeLanguage(language));
+      try {
+        renderPanel({
+          pin: { pinned: true, onPinnedChange: vi.fn() },
+        });
+
+        expect(screen.getByRole('button', { name: pinName }).getAttribute('title')).toBe(pinName);
+      } finally {
+        await act(() => i18n.changeLanguage('en'));
+      }
     });
 
     it('has a close button with onClose, and calls it on click', () => {

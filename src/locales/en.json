@@ -408,6 +408,12 @@
         "auto": "Auto",
         "label": "Language"
       },
+      "sidebar": {
+        "inPage": "In-page sidebar",
+        "pin": "Pin",
+        "pinHint": "Pages make room for it, and it stays open.",
+        "title": "Sidebar"
+      },
       "title": "Settings"
     },
     "templates": {
@@ -501,6 +507,9 @@
       "hoursAgo": "{{hours}}h ago",
       "justNow": "Just now",
       "notePlaceholder": "Add a note to this highlight..."
+    },
+    "pin": {
+      "button": "Pin"
     }
   }
 }
