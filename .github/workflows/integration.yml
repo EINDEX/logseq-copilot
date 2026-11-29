@@ -3,27 +3,55 @@ name: Integration
 # Runs the extension's Logseq client code (job `logseq`) and the built
 # extension in Chromium and Firefox (job `e2e`) against real Logseq desktop
 # apps: the file-graph release (0.10.x) and the DB-graph release (2.x).
+#
+# Pull requests run Chromium against the DB graph only. Push to main, the
+# nightly schedule and manual runs (also the release PR's checks, started by
+# release-please.yml) run every browser against every release. To run all of
+# them on a PR branch: `gh workflow run integration.yml --ref <branch>`.
 
 on:
   push:
     branches:
-      - '*'
+      - main
   pull_request:
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
 jobs:
+  matrix:
+    # Picks the matrices of the jobs below.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      logseq: ${{ steps.pick.outputs.logseq }}
+      e2e: ${{ steps.pick.outputs.e2e }}
+    steps:
+      - id: pick
+        env:
+          FULL: ${{ github.event_name != 'pull_request' }}
+        run: |
+          logseq='[{"variant":"file","version":"0.10.15"},{"variant":"db","version":"2.0.2"}]'
+          browsers='["chromium","firefox"]'
+          if [ "$FULL" != true ]; then
+            logseq=$(jq -c 'map(select(.variant == "db"))' <<<"$logseq")
+            browsers='["chromium"]'
+          fi
+          e2e=$(jq -c --argjson browsers "$browsers" '[$browsers[] as $b | .[] | {browser: $b} + .]' <<<"$logseq")
+          echo "logseq=$logseq" >> "$GITHUB_OUTPUT"
+          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+          echo "logseq: $logseq"
+          echo "e2e: $e2e"
+
   logseq:
     name: logseq ${{ matrix.variant }} ${{ matrix.version }}
+    needs: matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - variant: file
-            version: 0.10.15
-          - variant: db
-            version: 2.0.2
+        include: ${{ fromJSON(needs.matrix.outputs.logseq) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,18 +106,13 @@ jobs:
     # The built extension in Playwright's Chromium and Firefox against the
     # same Logseq releases. See tests/e2e/README.md.
     name: e2e ${{ matrix.browser }} ${{ matrix.variant }} ${{ matrix.version }}
+    needs: matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
-        variant: [file, db]
-        include:
-          - variant: file
-            version: 0.10.15
-          - variant: db
-            version: 2.0.2
+        include: ${{ fromJSON(needs.matrix.outputs.e2e) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
