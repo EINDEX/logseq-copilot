@@ -54,7 +54,10 @@ describe('LogseqDBService search result uuid', () => {
   });
 
   test('urlSearch returns blocks for the URL', async () => {
-    const { service } = makeService([blockHit('b3')]);
+    // The hit links to the page, as a clip writes it (`(` unpaired: `%28`).
+    const { service } = makeService([blockHit('b3')], {
+      content: '[f](https://example.com/f%28x+1)',
+    });
     const res = await service.urlSearch(new URL('https://example.com/f(x+1'));
     expect(res.response.blocks).toHaveLength(1);
     expect(res.response.blocks[0].uuid).toBe('b3');

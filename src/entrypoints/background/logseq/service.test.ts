@@ -20,6 +20,8 @@ import {
   LogseqVersionIsLower,
   TokenNotCurrect,
 } from './error';
+import { getBuiltinRule } from '@/utils/recall-builtin-rules';
+import { storedHostPath } from '@/utils/recall-scope';
 
 const unreachable = cannotConnectWithLogseq('127.0.0.1:12315').msg;
 
@@ -367,6 +369,87 @@ describe.each(flavours)('urlSearch video pages (%s graph, #59)', (name, create) 
       new URL('https://www.youtube.com/watch?v=AAA'),
     );
     expect(res.count).toBe(1);
+    expect(res.response.blocks.map((b: any) => b.uuid)).toEqual(['clip']);
+  });
+});
+
+describe.each(flavours)('urlSearch answers that do not name the page (%s graph)', (name, create) => {
+  // A DB graph's search is fuzzy and semantic: for `youtube.com/watch?v=…`
+  // it also answers blocks that only share a word ("watch", "YouTube").
+  // These are such answers from a real graph, none of them about the page.
+  const unrelated = [
+    ['apple', '购买 Apple Watch'],
+    ['tweet', 'https://twitter.com/wangwatchworld/status/1638723781970759680?s=12&t=hfGp_X_BMuU_C_l-hpX66w'],
+    ['feist', '#[[Clip]] [(61) Feist - 1234 - YouTube](https://www.youtube.com/watch?v=ABYnqp-bxvg)'],
+    ['react', '#Clip [(574) Every React 19 Feature Explained in 8 Minutes - YouTube](https://www.youtube.com/watch?v=2NPIYnY3ilo)'],
+    ['lang', '[(20) The secrets of learning a new language - YouTube](https://www.youtube.com/watch?v=o_XVt5rdpFY)'],
+    ['youtube', 'YouTube'],
+  ] as const;
+
+  const serviceAnswering = (graph: readonly (readonly [string, string])[]) => {
+    const block = (uuid: string) => ({
+      uuid,
+      content: graph.find(([id]) => id === uuid)![1],
+      page: { id: 1, name: 'p', originalName: 'P' },
+    });
+    // Every query answers every block, whatever it has.
+    const service = create();
+    service.client =
+      name === 'file'
+        ? ({
+            getGraph: async () => ({ name: 'g', path: '/g' }),
+            find: async () => graph.map(([uuid]) => block(uuid)),
+          } as any)
+        : ({
+            getGraph: async () => ({ name: 'logseq_db_g' }),
+            search: async () => ({
+              blocks: graph.map(([uuid]) => ({ uuid, 'page?': null })),
+            }),
+            getBlockViaUuid: async (uuid: string) => block(uuid),
+            getPage: async () => ({ id: 1, name: 'p', originalName: 'P' }),
+          } as any);
+    return service;
+  };
+
+  const youtube = getBuiltinRule('builtin:youtube-video')!.queryProcessing;
+  const video = new URL('https://www.youtube.com/watch?v=XcOavg07fR0');
+
+  test('a video page recalls none of them', async () => {
+    const res = await serviceAnswering(unrelated).urlSearch(video, youtube);
+    expect(res.response.blocks.map((b: any) => b.uuid)).toEqual([]);
+    expect(res.count).toBe(0);
+  });
+
+  test('the notes that name the video are kept, in any of its forms', async () => {
+    const own = [
+      ['link', '[A talk](https://www.youtube.com/watch?v=XcOavg07fR0)'],
+      ['bare', 'see youtube.com/watch?v=XcOavg07fR0&t=30s'],
+      ['short', 'https://youtu.be/XcOavg07fR0'],
+      ['shorts', 'https://www.youtube.com/shorts/XcOavg07fR0'],
+      ['upper', 'HTTPS://WWW.YOUTUBE.COM/watch?v=XcOavg07fR0'],
+    ] as const;
+    const res = await serviceAnswering([...unrelated, ...own]).urlSearch(video, youtube);
+    expect(res.response.blocks.map((b: any) => b.uuid).sort()).toEqual(
+      own.map(([id]) => id).sort(),
+    );
+    expect(res.count).toBe(own.length);
+  });
+
+  test('a page without a query recalls only the notes that name its path', async () => {
+    const own = [
+      ['www', 'https://www.example.com/docs/intro'],
+      ['nowww', '[Intro](https://example.com/docs/intro)'],
+    ] as const;
+    const res = await serviceAnswering([...unrelated, ...own]).urlSearch(
+      new URL('https://www.example.com/docs/intro'),
+    );
+    expect(res.response.blocks.map((b: any) => b.uuid)).toEqual(own.map(([id]) => id));
+  });
+
+  test('a path with an unpaired parenthesis matches the form a clip writes', async () => {
+    const page = new URL('https://en.wikipedia.org/wiki/Foo_(bar');
+    const own = [['clip', `[Foo](https://${storedHostPath(page)})`]] as const;
+    const res = await serviceAnswering([...unrelated, ...own]).urlSearch(page);
     expect(res.response.blocks.map((b: any) => b.uuid)).toEqual(['clip']);
   });
 });
