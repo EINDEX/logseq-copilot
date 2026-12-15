@@ -87,3 +87,27 @@ export const mentionsScope = (
   }
   return false;
 };
+
+/**
+ * Whether `content` has `term` (host + path, maybe a query) in it,
+ * case-insensitive, with the host written with or without `www.` / `m.`.
+ * A search does not only answer blocks that have the term: a DB graph's
+ * search is fuzzy and semantic (`youtube.com/watch?v=…` also answers
+ * "Apple Watch"). A block that does not have it is not about the page.
+ */
+export const mentionsTerm = (
+  content: string | undefined,
+  term: string,
+): boolean => {
+  if (!content || !term) return false;
+  const text = content.toLowerCase();
+  const needle = term.toLowerCase().replace(/^(www|m)\./, '');
+  if (text.includes(needle)) return true;
+  // The page's path is percent-encoded, a note may have the text itself.
+  try {
+    const decoded = decodeURI(needle);
+    return decoded !== needle && text.includes(decoded);
+  } catch {
+    return false;
+  }
+};

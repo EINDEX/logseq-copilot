@@ -18,6 +18,7 @@ import { createFileImageStore } from './image-store';
 import type { ImageFile } from '../image-assets';
 import {
   mentionsScope,
+  mentionsTerm,
   scopePrefixes,
   storedHostPath,
 } from '@/utils/recall-scope';
@@ -175,26 +176,31 @@ export default class LogseqService implements LogseqServiceInterface {
       results.filter(keep).forEach(blockAdd);
     };
 
+    // The page's own searches: a search also answers blocks that do not have
+    // the term (fuzzy, semantic), keep only the ones that do.
+    const findPage = (term: string) =>
+      find(term, (block) => mentionsTerm(block.content, term));
+
     if (url.hash) {
-      await find(url.host + url.pathname + url.search + url.hash);
+      await findPage(url.host + url.pathname + url.search + url.hash);
     }
     if (url.search) {
-      await find(url.host + url.pathname + url.search);
+      await findPage(url.host + url.pathname + url.search);
     }
 
     if (url.pathname) {
-      await find(url.host + url.pathname);
+      await findPage(url.host + url.pathname);
     }
 
     // A clip writes an unpaired parenthesis of the path as `%28` or `\)`.
     const stored = storedHostPath(url);
     if (stored !== url.host + url.pathname) {
-      await find(stored);
+      await findPage(stored);
     }
 
     // Other forms of the same page (youtu.be/ID for youtube.com/watch?v=ID).
     for (const term of searchTermsFor(url, opt.urlForms)) {
-      await find(term);
+      await findPage(term);
     }
 
     // The path search finds every block that mentions the path: keep the ones
