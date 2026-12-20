@@ -55,12 +55,19 @@ jobs:
       # at https://<branch>.logseq-copilot-page.pages.dev (Cloudflare marks
       # previews noindex). The alias keeps letters, digits and dashes only, as
       # Cloudflare does.
+      # Runs without the Cloudflare token (Dependabot pushes, forks) build the
+      # site but skip the preview: no alias, so the preview steps do not run.
       - name: Name the preview
         id: alias
         if: github.event_name == 'push' && github.ref_name != 'main'
         env:
           REF: ${{ github.ref_name }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         run: |
+          if [ "$HAS_TOKEN" != 'true' ]; then
+            echo "### Docs preview skipped: no Cloudflare token in this run" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           ALIAS=$(printf '%s' "$REF" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-' '-')
           echo "value=$ALIAS" >> "$GITHUB_OUTPUT"
 
