@@ -125,6 +125,159 @@ describe('Startpage', () => {
   });
 });
 
+describe('Google', () => {
+  const google = BUILT_IN_SEARCH_ENGINES.find((engine) => engine.id === 'google')!;
+  const mount = () =>
+    new CustomSearchEngine({
+      id: google.id,
+      name: google.name,
+      urlPattern: google.urlPattern!,
+      querySelector: google.querySelector!,
+      elementSelector: google.elementSelector!,
+      insertPosition: google.insertPosition!,
+    }).gotElement() as HTMLElement;
+
+  // The real layout (2026-12): #rcnt is a grid of 20 columns of 36px between
+  // the page margins, 20px apart. #center_col is in a wrapper without a box,
+  // #rhs (when there is one) next to that wrapper.
+  const columns = (margin: number) =>
+    `${margin}px ${Array(20).fill('36px').join(' ')} ${margin}px`;
+  const resultPage = ({ rcnt = '', rhs = '' } = {}) => `
+    <div id="main"><div id="rcnt" style="${rcnt}">
+      <div style="display: contents">
+        <div id="center_col"><div id="res"></div></div>
+        <div id="after"></div>
+      </div>
+      ${rhs}
+    </div></div>`;
+  const grid = (margin: number) =>
+    `display: grid; column-gap: 20px; grid-template-columns: ${columns(margin)}`;
+
+  /** A window `width` wide with the results from `left` to `right`. */
+  const layout = (width: number, { left, right }: { left: number; right: number }) => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+    vi.spyOn(document.getElementById('rcnt')!, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      right: width,
+    } as DOMRect);
+    vi.spyOn(centerCol(), 'getBoundingClientRect').mockReturnValue({ left, right } as DOMRect);
+  };
+  const centerCol = () => document.getElementById('center_col')!;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  test('goes first in the right column, before the knowledge panel', () => {
+    document.body.innerHTML = resultPage({
+      rcnt: grid(222.5),
+      rhs: '<div id="rhs"><div class="kp"></div></div>',
+    });
+    layout(1585, { left: 243, right: 895 });
+
+    const container = mount();
+
+    const rhs = document.getElementById('rhs');
+    expect(container.parentElement).toBe(rhs);
+    expect(rhs?.firstElementChild).toBe(container);
+    expect(rhs?.children).toHaveLength(2);
+    expect(centerCol().style.gridColumnEnd).toBe('');
+  });
+
+  test('goes above the results when Google hides the right column', () => {
+    document.body.innerHTML = resultPage({
+      rcnt: grid(64),
+      rhs: '<div id="rhs" style="display: none"><div class="kp"></div></div>',
+    });
+    layout(765, { left: 84, right: 736 });
+
+    const container = mount();
+
+    expect(centerCol().firstElementChild).toBe(container);
+    expect(document.getElementById('rhs')?.children).toHaveLength(1);
+  });
+
+  test('takes the grid columns after the results when there is no right column', () => {
+    document.body.innerHTML = resultPage({ rcnt: grid(222.5) });
+    layout(1585, { left: 243, right: 895 });
+
+    const container = mount();
+
+    // The results end with the 12th column of 36px (894.5px), at line 14, as
+    // on pages with #rhs; the card gets the rest of that row.
+    expect(centerCol().style.gridColumnEnd).toBe('14');
+    expect(centerCol().style.gridColumnStart).toBe('');
+    expect(centerCol().nextElementSibling).toBe(container);
+    expect(container.style.gridColumn).toBe('14 / -1');
+    // 76px right of the results, 20px of them the grid's gap.
+    expect(container.style.marginLeft).toBe('56px');
+    expect(container.style.maxWidth).toBe('369px');
+    expect(container.style.width).toBe('');
+  });
+
+  test('stays next to a wider results column', () => {
+    // Shopping queries: 876px instead of 652px.
+    document.body.innerHTML = resultPage({ rcnt: grid(222.5) });
+    layout(1585, { left: 243, right: 1119 });
+
+    const container = mount();
+
+    expect(centerCol().style.gridColumnEnd).toBe('18');
+    expect(centerCol().nextElementSibling).toBe(container);
+    expect(container.style.gridColumn).toBe('18 / -1');
+  });
+
+  test('goes above the results when the window has no room next to them', () => {
+    document.body.innerHTML = resultPage({ rcnt: grid(64) });
+    layout(1009, { left: 84, right: 736 });
+
+    const container = mount();
+
+    expect(centerCol().firstElementChild).toBe(container);
+    expect(centerCol().style.gridColumnEnd).toBe('');
+    expect(container.style.gridColumn).toBe('');
+  });
+
+  test('goes above the results when the grid has no column after them', () => {
+    document.body.innerHTML = resultPage({
+      rcnt: 'display: grid; column-gap: 20px; grid-template-columns: 180px 1385px',
+    });
+    layout(1585, { left: 200, right: 852 });
+
+    const container = mount();
+
+    expect(centerCol().firstElementChild).toBe(container);
+    expect(centerCol().style.gridColumnEnd).toBe('');
+  });
+
+  test('keeps a fixed width in a flex row', () => {
+    document.body.innerHTML = resultPage({ rcnt: 'display: flex' });
+    layout(1585, { left: 180, right: 832 });
+
+    const container = mount();
+
+    expect(centerCol().nextElementSibling).toBe(container);
+    expect(container.style.width).toBe('369px');
+    expect(container.style.marginLeft).toBe('76px');
+    expect(container.style.gridColumn).toBe('');
+    expect(centerCol().style.gridColumnEnd).toBe('');
+  });
+
+  test('leaves no empty container behind when mounted again', () => {
+    document.body.innerHTML = resultPage({ rcnt: grid(222.5) });
+    layout(1585, { left: 243, right: 895 });
+
+    // The card of the first container was removed; its container stayed.
+    const first = mount();
+    const second = mount();
+
+    expect(first.isConnected).toBe(false);
+    expect(centerCol().nextElementSibling).toBe(second);
+    expect(second.nextElementSibling?.id).toBe('after');
+  });
+});
+
 describe('Brave Search', () => {
   const brave = BUILT_IN_SEARCH_ENGINES.find((engine) => engine.id === 'brave')!;
   const braveConfig: EngineConfig = {

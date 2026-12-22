@@ -59,6 +59,38 @@ const waitForElement = (id: string, timeout: number) =>
     observer.observe(document, { childList: true, subtree: true });
   });
 
+/** The element that lays out `element`: its parent, past `display: contents`. */
+const layoutParent = (element: Element) => {
+  let parent = element.parentElement;
+  while (parent && getComputedStyle(parent).display === 'contents') {
+    parent = parent.parentElement;
+  }
+  return parent;
+};
+
+/**
+ * The number of the grid line right after the column of `grid` in which
+ * `item` ends. Null when no column is left after that line.
+ */
+const gridLineAfter = (grid: Element, item: Element) => {
+  const style = getComputedStyle(grid);
+  // Computed: one length in px per column, maybe with [line names] in between.
+  const columns = style.gridTemplateColumns
+    .split(' ')
+    .map(parseFloat)
+    .filter((width) => !Number.isNaN(width));
+  const gap = parseFloat(style.columnGap) || 0;
+  const itemRight = item.getBoundingClientRect().right;
+  let right = grid.getBoundingClientRect().left + (parseFloat(style.paddingLeft) || 0);
+  for (let i = 0; i < columns.length - 1; i++) {
+    right += columns[i];
+    // 1px for rounding. Lines count from 1, so column i ends at line i + 2.
+    if (right >= itemRight - 1) return i + 2;
+    right += gap;
+  }
+  return null;
+};
+
 class CustomSearchEngine extends SearchingEngine {
   private config: {
     id: string;
@@ -286,16 +318,24 @@ class CustomSearchEngine extends SearchingEngine {
   }
 
   /**
-   * Google: first thing in the right column (#rhs, 369px) when there is one.
-   * Most result pages have none: then a column of the same width and gap
-   * next to the results (#center_col), or, when the window has no room for
-   * it, the top of the results column.
+   * Google: first thing in the right column (#rhs, 369px) when the page shows
+   * one (Google hides it in narrow windows). Most result pages have none: then
+   * a column of the same width and gap next to the results (#center_col), or,
+   * when the window has no room for it, the top of the results column.
    */
   private handleGoogleElement(): Element {
+    // The container of a card that was removed (search engine switched off and
+    // on again) stays on the page; in Google's grid it would keep its cell and
+    // push the new one to the next row.
+    document
+      .querySelectorAll('.logseq-copilot-custom-container:empty')
+      .forEach((stale) => stale.remove());
+
     const container = document.createElement('div');
+    container.className = 'logseq-copilot-custom-container';
     const asideElement = document.getElementById('rhs');
 
-    if (asideElement) {
+    if (asideElement && getComputedStyle(asideElement).display !== 'none') {
       asideElement.insertBefore(container, asideElement.firstChild);
       return container;
     }
@@ -309,7 +349,31 @@ class CustomSearchEngine extends SearchingEngine {
       return container;
     }
 
-    centerCol?.parentNode?.appendChild(container);
+    const row = centerCol && layoutParent(centerCol);
+    if (row && getComputedStyle(row).display === 'grid') {
+      // Without #rhs, #center_col spans the grid up to the page margin and only
+      // max-width keeps it narrow. Anything after it lands in the margin
+      // column, cut off by the window edge. End it where it is seen to end, as
+      // Google does on pages with #rhs, and take the columns after it.
+      const line = gridLineAfter(row, centerCol);
+      if (!line) {
+        centerCol.insertBefore(container, centerCol.firstChild);
+        return container;
+      }
+      centerCol.style.gridColumnEnd = String(line);
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      // No width: the card fills its columns up to maxWidth, so it still fits
+      // when the window gets narrower.
+      Object.assign(container.style, {
+        gridColumn: `${line} / -1`,
+        marginLeft: `${GOOGLE_RHS_MARGIN - gap}px`,
+        maxWidth: `${GOOGLE_RHS_WIDTH}px`,
+      });
+      centerCol.after(container);
+      return container;
+    }
+
+    centerCol?.after(container);
     Object.assign(container.style, {
       flex: '0 0 auto',
       width: `${Math.min(GOOGLE_RHS_WIDTH, room - GOOGLE_RHS_MARGIN)}px`,

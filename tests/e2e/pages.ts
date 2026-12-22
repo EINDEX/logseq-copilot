@@ -93,27 +93,46 @@ const rerenderScript = (selector: string) => `<script>
   })();
 </script>`;
 
-export type GoogleRightColumn = 'empty' | 'panel' | 'none';
+export type GoogleRightColumn = 'empty' | 'panel' | 'none' | 'wide';
 
 /**
  * Google result page. The built-in Google engine matches the `.google.com`
  * host, reads `?q` and mounts the sidebar first into `#rhs`; without `#rhs`
- * (most queries, no knowledge panel) it appends its own column after
+ * (most queries, no knowledge panel) it makes its own column next to
  * `#center_col` (src/entrypoints/content/searchingEngines).
  *
+ * The layout is the real one (2026-12): `#rcnt` is a grid of 20 columns
+ * between the page margins, which follow the width of the page. `#center_col`
+ * sits in a `display: contents` wrapper and `#rhs` next to that wrapper.
+ * With `#rhs` the results span 12 columns; without it they span all of them
+ * and only `max-width` keeps them narrow, so what follows them falls into the
+ * margin column. `#main` and `body` clip what is out of the window, without a
+ * scrollbar. Below 800px `#rhs` is hidden.
+ *
  * `rhs`: `empty` (default) an empty `#rhs`, `panel` a knowledge panel in it,
- * `none` no right column at all. A white body keeps theme-detection on
- * "light" until a test switches it.
+ * `none` no right column at all, `wide` neither, with the wider results column
+ * of shopping queries (876px). Without a right column the first result has
+ * sitelinks. A white body keeps theme-detection on "light" until a test
+ * switches it.
  */
 export function googleResultsHtml(query: string, rhs: GoogleRightColumn = 'empty') {
   const q = escapeHtml(query);
+  const hasRhs = rhs === 'empty' || rhs === 'panel';
+  const sitelinks = `<div class="sitelinks">${[
+    ['Getting started', 'Install the app and open your first graph.'],
+    ['Queries', 'Find blocks by tag, page or property.'],
+    ['Plugins', 'Add themes and commands from the marketplace.'],
+  ]
+    .map(([title, text]) => `<div><a href="https://docs.logseq.com">${title}</a><div class="snippet">${text}</div></div>`)
+    .join('')}</div>`;
   const results = organicResults(q)
     .map(
-      (r) => `<div class="g">
+      (r, i) => `<div class="g">
         <div class="site"><span class="favicon">${r.site[0]}</span>
           <div><div class="site-name">${r.site}</div><cite>${r.path}</cite></div></div>
         <h3><a href="${r.url}">${r.title}</a></h3>
         <div class="snippet">${r.snippet}</div>
+        ${i === 0 && !hasRhs ? sitelinks : ''}
       </div>`,
     )
     .join('\n');
@@ -124,24 +143,42 @@ export function googleResultsHtml(query: string, rhs: GoogleRightColumn = 'empty
       <div class="kp-row"><b>Developer:</b> Logseq team</div>
       <div class="kp-row"><b>License:</b> AGPL-3.0</div>
     </div>`;
-  const rightColumn = rhs === 'none' ? '' : `<div id="rhs">${rhs === 'panel' ? panel : ''}</div>`;
+  const rightColumn = hasRhs ? `<div id="rhs">${rhs === 'panel' ? panel : ''}</div>` : '';
+  // Google's own class names for the two layouts.
+  const rcntClass = hasRhs ? 'tXI1nd' : rhs === 'wide' ? 'KpqFHb' : '';
   return `<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>${q} - Google Search</title>
 <style>
   html, body { margin: 0; }
-  body { background: #ffffff; color: #202124; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.58; }
+  body, #main { overflow-x: clip; }
+  body { background: #ffffff; color: #202124; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.58;
+    --results-left: calc(max(64px, (100vw - 1140px) / 2) + 20px); }
   a { text-decoration: none; }
-  #searchform { display: flex; align-items: center; height: 72px; padding: 14px 0 0 32px; box-sizing: border-box; }
+  #searchform { display: flex; align-items: center; height: 72px; padding: 14px 0 0 max(0px, var(--results-left) - 148px); box-sizing: border-box; }
   .logo { width: 116px; margin-right: 32px; font: 500 28px/1 Arial, sans-serif; letter-spacing: -1px; color: #4285f4; }
   .sbox { box-sizing: border-box; width: 692px; height: 46px; padding: 0 20px; display: flex; align-items: center;
     border: 1px solid #dfe1e5; border-radius: 24px; box-shadow: 0 1px 6px rgba(32,33,36,.18); font-size: 16px; }
   .sbox input { flex: 1; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
-  #top_nav { display: flex; gap: 24px; height: 46px; align-items: center; padding-left: 180px; border-bottom: 1px solid #ebebeb; color: #5f6368; font-size: 14px; }
+  #top_nav { display: flex; gap: 24px; height: 46px; align-items: center; padding-left: var(--results-left); border-bottom: 1px solid #ebebeb; color: #5f6368; font-size: 14px; }
   #top_nav .on { color: #1a73e8; box-shadow: inset 0 -3px #1a73e8; height: 100%; display: flex; align-items: center; }
-  #rcnt { display: flex; align-items: flex-start; padding: 20px 0 40px 180px; max-width: 1197px; }
-  #center_col { flex: 0 0 auto; width: 652px; }
-  #rhs { flex: 0 0 auto; width: 369px; margin-left: 76px; }
+  #cnt { container-type: inline-size; }
+  #rcnt { display: grid; column-gap: 20px; padding: 20px 0 40px;
+    grid-template-columns: minmax(64px, 1fr) repeat(12, 36px) minmax(0, 1fr); }
+  #center_col { grid-column: 2 / -2; max-width: 652.02px; }
+  #rcnt.KpqFHb #center_col { max-width: 876.02px; }
+  #rcnt.tXI1nd #center_col { grid-column: 2 / span 12; }
+  #rhs { display: none; grid-column: span 7 / -2; }
+  @container (min-width: 800px) {
+    #rcnt { grid-template-columns: minmax(64px, 1fr) repeat(12, minmax(12.6667px, 36px)) repeat(8, 20px) minmax(0, 1fr); }
+    #rhs { display: block; }
+  }
+  @container (min-width: 1076px) {
+    #rcnt { grid-template-columns: minmax(64px, 1fr) repeat(12, 36px) repeat(8, minmax(20px, 36px)) minmax(0, 1fr); }
+  }
+  @container (min-width: 1224px) {
+    #rcnt { grid-template-columns: minmax(84px, 1fr) repeat(20, 36px) minmax(0, 1fr); }
+  }
   .stats { color: #70757a; margin-bottom: 18px; }
   .g { margin-bottom: 30px; }
   .site { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
@@ -151,6 +188,9 @@ export function googleResultsHtml(query: string, rhs: GoogleRightColumn = 'empty
   .g h3 { margin: 6px 0 3px; font-size: 20px; line-height: 26px; font-weight: 400; }
   .g h3 a { color: #1a0dab; }
   .snippet { color: #4d5156; font-size: 14px; line-height: 22px; }
+  .sitelinks { margin: 12px 0 0 16px; }
+  .sitelinks > div { padding: 10px 0; border-top: 1px solid #ebebeb; }
+  .sitelinks a { color: #1a0dab; font-size: 18px; }
   .kp { border: 1px solid #dadce0; border-radius: 8px; padding: 16px; }
   .kp-title { font-size: 28px; line-height: 36px; }
   .kp-sub { color: #70757a; margin-bottom: 12px; }
@@ -162,18 +202,21 @@ export function googleResultsHtml(query: string, rhs: GoogleRightColumn = 'empty
   html.dark .favicon { background: #303134; border-color: #3c4043; color: #bdc1c6; }
   html.dark .site-name { color: #dadce0; }
   html.dark cite, html.dark .snippet, html.dark .kp-text { color: #bdc1c6; }
-  html.dark .g h3 a { color: #99c3ff; }
+  html.dark .g h3 a, html.dark .sitelinks a { color: #99c3ff; }
+  html.dark .sitelinks > div { border-color: #3c4043; }
   html.dark .kp { border-color: #3c4043; }
 </style></head>
 <body>
   <div id="searchform"><div class="logo">Google</div>
     <form role="search" class="sbox"><input name="q" value="${q}"></form></div>
   <div id="top_nav"><span class="on">All</span><span>Images</span><span>Videos</span><span>News</span><span>Maps</span><span>More</span></div>
-  <div id="main"><div id="cnt"><div id="rcnt">
-    <div id="center_col"><div id="res"><div id="search"><div id="rso">
-      <div class="stats">About 1,230,000 results (0.31 seconds)</div>
-      ${results}
-    </div></div></div></div>
+  <div id="main"><div id="cnt"><div id="rcnt" class="${rcntClass}">
+    <div style="display: contents">
+      <div id="center_col"><div id="res"><div id="search"><div id="rso">
+        <div class="stats">About 1,230,000 results (0.31 seconds)</div>
+        ${results}
+      </div></div></div></div>
+    </div>
     ${rightColumn}
   </div></div></div>
 </body>
