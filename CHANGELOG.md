@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.3.0](https://github.com/EINDEX/logseq-copilot/compare/v2.2.0...v2.3.0) (2026-12-22)
+
+
+### Features
+
+* **i18n:** translate background and utility messages ([f706241](https://github.com/EINDEX/logseq-copilot/commit/f70624137da22a363b2ba6918e896c3202417e2b))
+* **i18n:** translate background and utility messages ([7b08311](https://github.com/EINDEX/logseq-copilot/commit/7b083116c1b876b2362836392ff209394667432d))
+* **i18n:** translate the recall rules page ([46e661d](https://github.com/EINDEX/logseq-copilot/commit/46e661ded4e5e1a7bdc029fe8e8d51c6e2455ba1))
+* **i18n:** translate the recall rules page ([df6fae0](https://github.com/EINDEX/logseq-copilot/commit/df6fae0cd999f1ac5fb34805640c4321ff383897))
+* **i18n:** translate the settings, highlights and search engine pages ([1b0ad53](https://github.com/EINDEX/logseq-copilot/commit/1b0ad53609a02e18c22086e4380246405ae38cc7))
+* **i18n:** translate the settings, highlights and search engine pages ([02b3e7b](https://github.com/EINDEX/logseq-copilot/commit/02b3e7b12e4bd6596d3e73862c77b85c5ce3e05d))
+* **i18n:** translate the sidebar and the in-page UI ([d4a29ce](https://github.com/EINDEX/logseq-copilot/commit/d4a29cec5587f2c922c9d7ca978f947857a5f98b))
+* **i18n:** translate the sidebar and the in-page UI ([494fe4b](https://github.com/EINDEX/logseq-copilot/commit/494fe4bf8e0ee83bc176d0c692c003ee7d6b6b3f))
+* **i18n:** translate the template pages and the template editor ([4d2b361](https://github.com/EINDEX/logseq-copilot/commit/4d2b361ced9d18d10f25a7fe7f4751e0a3f48594))
+* **i18n:** translate the template pages and the template editor ([7fcc9e7](https://github.com/EINDEX/logseq-copilot/commit/7fcc9e734c66e74afa33341ee1c3ece8e6fc57e5))
+* **i18n:** translate the UI into Simplified and Traditional Chinese ([5c50611](https://github.com/EINDEX/logseq-copilot/commit/5c506119e5ef2cdffc1c2b255c7170a509d00178))
+* **options:** edit the query parameter allowlist and show built-in recall rules ([98121aa](https://github.com/EINDEX/logseq-copilot/commit/98121aa2db437ed29e2354506c7e20513a2109d0))
+* **recall:** built-in rules for YouTube, Bilibili, Hacker News and WeChat ([e79fa7b](https://github.com/EINDEX/logseq-copilot/commit/e79fa7bb591350743ce08a568636307af080f5e1))
+* **recall:** keep only listed query parameters ([eee679d](https://github.com/EINDEX/logseq-copilot/commit/eee679d5591235575850da8145257548fe751214))
+* **sidebar:** pin the sidebar on pages so the page makes room ([61f9ac1](https://github.com/EINDEX/logseq-copilot/commit/61f9ac1125e07b3a1a2c669370d6087d5d22b97d))
+* **sidebar:** pin the sidebar on pages so the page makes room ([adcd5a2](https://github.com/EINDEX/logseq-copilot/commit/adcd5a20f970d6b29d8c65db6bdb5376ecbc0b3b))
+
+
+### Bug Fixes
+
+* **badge:** skip setBadgeTextColor where it is missing ([5cc4463](https://github.com/EINDEX/logseq-copilot/commit/5cc4463adb6dd5d3e5b5917aff77323289f667b4))
+* **i18n:** show English, not an empty string, before initI18n ([c930be2](https://github.com/EINDEX/logseq-copilot/commit/c930be20394501d5434c1829d46754386f93a1b1))
+* **options:** keep template names readable in the sidebar list ([3f1b277](https://github.com/EINDEX/logseq-copilot/commit/3f1b2773aed4813411f6dbeda98a103d2b0b08a7))
+* **options:** no shortcut Change button in Safari ([98bd8ab](https://github.com/EINDEX/logseq-copilot/commit/98bd8abcc003d2d6b091e6d9a908021012f179ce))
+* **recall:** keep only search hits that name the page ([8c03754](https://github.com/EINDEX/logseq-copilot/commit/8c03754c364dc07cb5f04da883c91ef6634f2abb))
+* **recall:** match video pages by their query ([c7756ae](https://github.com/EINDEX/logseq-copilot/commit/c7756ae49108d62d533b89d47cf8e4e84274423d))
+* **search:** put the card next to Google's results again ([dee747b](https://github.com/EINDEX/logseq-copilot/commit/dee747b9c164620cc6a28566af6529ff3816f463))
+* **sidebar:** leave the sidebar state alone on pages it cannot open on ([7e522ac](https://github.com/EINDEX/logseq-copilot/commit/7e522acae7b368acfdd3608aa6a23acad474f1e1))
+* **theme:** follow GitHub's color mode instead of its dark theme name ([71015c5](https://github.com/EINDEX/logseq-copilot/commit/71015c55f13f2fbbd28d32580d0c8633777cb2c9))
+
 ## [2.2.0](https://github.com/EINDEX/logseq-copilot/compare/v2.1.0...v2.2.0) (2026-11-23)
 
 
