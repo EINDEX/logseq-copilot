@@ -14,7 +14,7 @@ signing.
 | Path | What it is |
 | --- | --- |
 | `LogseqCopilot.xcodeproj` | Targets "Logseq Copilot" (`me.eindex.logseq-copilot`) and "Logseq Copilot Extension" (`me.eindex.logseq-copilot.extension`), shared scheme "Logseq Copilot" |
-| `App/` | The app: window, page shown in it (`Resources/`), icons |
+| `App/` | The app: window, page shown in it (`Resources/`), icons, `Info.plist` keys added to the generated one |
 | `Extension/` | The Safari web extension handler |
 | `Config/Base.xcconfig` | Settings for all targets: automatic signing, placeholder version numbers |
 | `Config/Signing.local.xcconfig` | Git-ignored. Sets `DEVELOPMENT_TEAM` on this Mac |
@@ -95,8 +95,13 @@ uploads that build to App Store Connect.
 It never submits for review. After the upload has been processed (App Store
 Connect sends an email), open the app in App Store Connect, add the build to a
 new macOS version, and submit it for review by hand. The first submission also
-needs the listing, screenshots, privacy answers and the export compliance
-question (encryption).
+needs the listing, screenshots and privacy answers.
+
+The app and the extension set `ITSAppUsesNonExemptEncryption` to `NO` in
+`App/Info.plist` and `Extension/Info.plist`: their only encryption is the
+HTTPS that Safari and macOS provide, which is exempt. App Store Connect then
+does not ask the export compliance question for each build. Set it to `YES`
+and answer the question if the app ever adds its own encryption.
 
 The script stops with an explanation when `Signing.local.xcconfig` is missing,
 when only some of the `ASC_*` variables are set, or when the `.p8` path is
