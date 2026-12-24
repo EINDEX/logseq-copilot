@@ -50,6 +50,7 @@
 		5865E11BB0C12E085C004F96 /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = Base; path = Base.lproj/Main.html; sourceTree = "<group>"; };
 		5884896BFC3F14232E5BA5E9 /* Logseq Copilot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Logseq Copilot.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		62535A29B8805A9A3D2A2334 /* Logseq Copilot Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Logseq Copilot Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6C2F9A41D8E05B7A3E9C1F24 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6F4B6EB1A3441F5AC7EFC4FD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		80C66D12ECE0B183BEC824CE /* Script.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Script.js; sourceTree = "<group>"; };
 		D9597E955BE6B1ACF585F766 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
@@ -101,6 +102,7 @@
 			children = (
 				0B09D364E9AAF2B040413F2B /* AppDelegate.swift */,
 				6F4B6EB1A3441F5AC7EFC4FD /* Assets.xcassets */,
+				6C2F9A41D8E05B7A3E9C1F24 /* Info.plist */,
 				15508C748BE03FE24CE29D73 /* ViewController.swift */,
 				CA6876735E7B3B6D2617D145 /* Main.storyboard */,
 				EC8F47EF78CB7F1A98AB25E0 /* Resources */,
@@ -383,6 +385,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Logseq Copilot";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
@@ -405,6 +408,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Logseq Copilot";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
