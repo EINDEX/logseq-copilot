@@ -20,7 +20,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Logseq Copilot',
-			description: 'A browser extension for Chrome, Edge and Firefox that connects to your own Logseq: recall notes while you search and browse, clip pages, and keep highlights.',
+			description: 'A browser extension for Chrome, Edge, Firefox and Safari on the Mac that connects to your own Logseq: recall notes while you search and browse, clip pages, and keep highlights.',
 			logo: {
 				src: './src/assets/logo.png',
 			},

@@ -20,7 +20,7 @@ Store review conclusion per store (policy text quoted in section 3):
 | Chrome Web Store | Allowed. The MV3 policy lists "Fetching a remote configuration file ... where all logic for the functionality is contained within the extension package" as permitted. The risk is the interpreter clause, so the schema must stay non-programmable. |
 | Firefox AMO | Allowed in principle: the ban is on "remote code for execution". Needs the data-collection disclosure to be right and an opt-in. The `data_collection_permissions` value needs a decision (open question 2). |
 | Microsoft Edge Add-ons | Allowed in principle: the policy has no remote-data ban, but bans downloaded scripts and obfuscated external resources. Section 1.2.4 on updates only through Partner Center is ambiguous for data and is an open question. |
-| Safari / App Store | Highest uncertainty. Guideline 2.5.2 bans downloading code "which introduces or changes features or functionality" and does not mention data. The project does not ship on Safari today. Do not plan on it until Apple's review is tested. |
+| Safari / App Store | Highest uncertainty. Guideline 2.5.2 bans downloading code "which introduces or changes features or functionality" and does not mention data. The project ships on Safari for macOS. Do not plan on packs there until Apple's review is tested. |
 
 ## 0. Current state (what packs map onto)
 
@@ -279,9 +279,9 @@ Link: [App Review Guidelines](https://developer.apple.com/app-store/review/guide
 - 4.4: "Apps hosting or containing extensions must comply with the App Extension Programming Guide, the Safari app extensions documentation, or the Safari web extensions documentation and should include some functionality, such as help screens and settings interfaces where possible. You should clearly and accurately disclose what extensions are made available in the app's marketing text, and the extensions may not include marketing, advertising, or in-app purchases."
 - 4.4.2: "Safari extensions must run on the current version of Safari on the relevant Apple operating system. They may not interfere with System or Safari UI elements and must never include malicious or misleading content or code. Violating this rule will lead to removal from the Apple Developer Program. Safari extensions should not claim access to more websites than strictly necessary to function."
 
-Project status, from `docs/src/content/docs/index.mdx`: "Firefox 127 or later. Safari is not supported." So this is a forward-looking check, not a release gate.
+Project status: Safari on macOS is supported, through the Mac App Store. Packs there need to pass App Review.
 
-Conclusion: uncertain, riskiest of the four. 2.5.2 forbids downloading "code which introduces or changes features or functionality" and says nothing on data, so the text itself does not prohibit JSON. But a reviewer could read "rules that change how recall works" as changing functionality. Mitigations: the data is inert and validated, the feature is opt-in and off by default, the bundled snapshot (phase 1) keeps the app complete without any download, and review notes say plainly that the download is declarative data with no code path. I cannot predict Apple's reading; if Safari support is added, submit with the pack feature present and ask App Review early rather than assuming. Also 4.4.2 argues against broad host access, which the extension already has (`<all_urls>`).
+Conclusion: uncertain, riskiest of the four. 2.5.2 forbids downloading "code which introduces or changes features or functionality" and says nothing on data, so the text itself does not prohibit JSON. But a reviewer could read "rules that change how recall works" as changing functionality. Mitigations: the data is inert and validated, the feature is opt-in and off by default, the bundled snapshot (phase 1) keeps the app complete without any download, and review notes say plainly that the download is declarative data with no code path. I cannot predict Apple's reading; submit the Safari version with the pack feature present and ask App Review early rather than assuming. Also 4.4.2 argues against broad host access, which the extension already has (`<all_urls>`).
 
 ### 3.5 Manifest permissions
 
@@ -389,7 +389,7 @@ The Test URL box shows which rule produced the address and its chip, and lists t
 1. Which domain hosts the index: a `github.io` URL, or a project-owned domain that survives a repo move? The privacy policy must name it.
 2. Firefox: is `data_collection_permissions: { required: ['none'] }` still accurate with an opt-in subscription fetch, or must it change? Ask AMO review before phase 2 ships.
 3. Does Edge treat remote data refresh as an "update" under 1.2.4? Ask Edge support, or ship with explicit review notes and see.
-4. If Safari is ever added, will App Review accept downloaded rule data under 2.5.2? Only a real submission answers this.
+4. Will App Review accept downloaded rule data under 2.5.2? Only a real submission answers this.
 5. GitHub Pages, `raw.githubusercontent.com` and jsDelivr limits and caching rules were not checked for this doc. Read the current terms before choosing.
 6. Is Ed25519 verification available across the minimum supported browser versions, or is a bundled library needed?
 7. Moderation policy for the community repo: who merges, how a bad rule is pulled quickly, and whether `version` can be rolled back.
