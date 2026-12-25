@@ -10,7 +10,7 @@ import {
 import log from '@/utils/logger';
 import { fakeBrowser } from 'wxt/testing';
 import { HighlightManager } from '@/utils/highlight-manager';
-import { highlightClippedTextItem, templates } from '@/utils/storage';
+import { highlightClippedTextItem, inPageSidebarOpenItem, templates } from '@/utils/storage';
 
 const sendMessage = vi.fn();
 vi.mock('@/types/messaging', () => ({
@@ -555,6 +555,156 @@ describe('the picker panel (runPickedClip)', () => {
     off();
 
     expect(failures).toEqual([CannotConnectWithLogseq.msg]);
+  });
+});
+
+describe('the clip shortcut on a video page', () => {
+  const VIDEO = 'https://www.youtube.com/watch?v=abc';
+  const NOTED = { url: VIDEO, seconds: 1082, uuid: 'm1', page: 'A talk' };
+  const setURL = (url: string) =>
+    (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
+  const noted = vi.fn();
+  const failed = vi.fn();
+  let offs: (() => void)[];
+  let video: HTMLVideoElement;
+
+  beforeEach(() => {
+    fakeBrowser.reset();
+    sendMessage.mockReset().mockResolvedValue(NOTED);
+    vi.spyOn(log, 'error').mockImplementation(() => {});
+    setURL(VIDEO);
+    document.title = 'A talk - YouTube';
+    document.body.innerHTML =
+      '<p id="p">hello world</p><div id="movie_player" class="html5-video-player"><video></video></div>';
+    video = document.querySelector('video')!;
+    video.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+    Object.defineProperty(video, 'currentTime', { value: 1082.4, writable: true });
+    window.getSelection()?.removeAllRanges();
+    noted.mockReset();
+    failed.mockReset();
+    offs = [contentEvents.on('videoNoted', noted), contentEvents.on('clipFailed', failed)];
+  });
+
+  afterEach(async () => {
+    const { getActivePicker } = await import('./clip-picker');
+    getActivePicker()?.destroy();
+    offs.forEach((off) => off());
+    setURL('http://localhost:3000/');
+    vi.restoreAllMocks();
+  });
+
+  it('notes the time it was pressed at, with no clip and no panel', async () => {
+    const { runPickedClip } = await import('./QuickCapture');
+    const { getActivePicker } = await import('./clip-picker');
+    await templates.setValue([
+      { id: 'clip', name: 'Clip', content: '{{content}}' },
+      { id: 'task', name: 'Task', content: 'TODO {{content}}', pinned: true },
+    ]);
+
+    const done = runPickedClip();
+    video.currentTime = 1090;
+    await done;
+
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('logseq:noteVideoMoment', {
+      url: VIDEO,
+      title: 'A talk',
+      seconds: 1082,
+    });
+    expect(noted).toHaveBeenCalledExactlyOnceWith(NOTED);
+    expect(getActivePicker()).toBeNull();
+  });
+
+  describe('with the sidebar open on the page', () => {
+    let fullscreen: Element | null;
+
+    beforeEach(async () => {
+      await inPageSidebarOpenItem.setValue(true);
+      fullscreen = null;
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        get: () => fullscreen,
+      });
+    });
+
+    afterEach(() => {
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+    });
+
+    it('notes the same time, with no message over the sidebar', async () => {
+      const { runPickedClip } = await import('./QuickCapture');
+      const done = runPickedClip();
+      video.currentTime = 1090;
+      await done;
+      expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+        'logseq:noteVideoMoment',
+        expect.objectContaining({ seconds: 1082 }),
+      );
+      expect(noted).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+    });
+
+    it('says so when a full screen element covers the sidebar', async () => {
+      const { runPickedClip } = await import('./QuickCapture');
+      fullscreen = document.documentElement;
+      await runPickedClip();
+      expect(noted).not.toHaveBeenCalled();
+
+      fullscreen = document.getElementById('movie_player');
+      await runPickedClip();
+      expect(noted).toHaveBeenCalledExactlyOnceWith(NOTED);
+    });
+
+    it('still shows a failure', async () => {
+      const { runPickedClip } = await import('./QuickCapture');
+      sendMessage.mockRejectedValue(new LogseqError(CannotConnectWithLogseq));
+      await runPickedClip();
+      expect(failed).toHaveBeenCalledExactlyOnceWith({ message: CannotConnectWithLogseq.msg });
+    });
+
+    it('says so when its state cannot be read: the time was noted', async () => {
+      const { runPickedClip } = await import('./QuickCapture');
+      vi.spyOn(inPageSidebarOpenItem, 'getValue').mockRejectedValue(new Error('gone'));
+      await runPickedClip();
+      expect(noted).toHaveBeenCalledExactlyOnceWith(NOTED);
+      expect(failed).not.toHaveBeenCalled();
+    });
+  });
+
+  it('clips the selection when there is one', async () => {
+    const { runPickedClip } = await import('./QuickCapture');
+    selectParagraph();
+    await runPickedClip();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('logseq:clipWithSelection', 'hello world');
+    expect(noted).not.toHaveBeenCalled();
+  });
+
+  it('clips the page when it has no video', async () => {
+    const { runPickedClip } = await import('./QuickCapture');
+    video.remove();
+    await runPickedClip();
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('logseq:clipPage');
+    expect(noted).not.toHaveBeenCalled();
+  });
+
+  it('leaves the other clip commands as they are', async () => {
+    const { runClipCommand } = await import('./QuickCapture');
+    await runClipCommand('selectionOrPage', { templateId: 'task' });
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith('logseq:clipPage', { templateId: 'task' });
+  });
+
+  it('shows a failure like that of a clip', async () => {
+    const { runPickedClip } = await import('./QuickCapture');
+    sendMessage.mockRejectedValue(new LogseqError(CannotConnectWithLogseq));
+    await runPickedClip();
+    expect(failed).toHaveBeenLastCalledWith({ message: CannotConnectWithLogseq.msg });
+
+    document.getElementById('movie_player')!.classList.add('ad-showing');
+    await runPickedClip();
+    expect(failed).toHaveBeenLastCalledWith({
+      message: "Can't note a time while an ad is playing.",
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(noted).not.toHaveBeenCalled();
   });
 });
 

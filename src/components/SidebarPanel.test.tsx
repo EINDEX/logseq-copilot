@@ -11,6 +11,7 @@ import { i18n } from '@/i18n/react';
 import { useLogseqSearch, type LogseqSearch } from '@/hooks/use-logseq-search';
 import type { ClipActions } from '@/hooks/use-clip-actions';
 import type { PageRecallState } from '@/hooks/use-page-recall';
+import type { VideoTimelineState } from '@/hooks/use-video-timeline';
 import type { HighlightData } from '@/types/highlight';
 import type { LogseqBlockType, LogseqSearchResult } from '@/types/logseqBlock';
 
@@ -80,6 +81,34 @@ const idleClip = (over: Partial<ClipActions> = {}): ClipActions => ({
   clipSelection: noop,
   ...over,
 });
+
+const VIDEO = 'https://www.youtube.com/watch?v=abc';
+
+/** A video at 18:02, with a moment in Logseq. */
+const videoOf = (over: Partial<VideoTimelineState> = {}): VideoTimelineState => {
+  const state = { url: VIDEO, seconds: 1082 };
+  return {
+    url: VIDEO,
+    hasVideo: true,
+    clock: { get: () => state, subscribe: () => noop },
+    entries: [{ uuid: 'm1', seconds: 195, notes: ['on the video'] }],
+    loading: false,
+    error: null,
+    retry: noop,
+    noting: false,
+    noteError: null,
+    noteMoment: noop,
+    seekError: null,
+    seek: noop,
+    editors: new Map(),
+    focus: null,
+    openNote: noop,
+    setDraft: noop,
+    closeNote: noop,
+    saveNote: noop,
+    ...over,
+  };
+};
 
 const renderPanel = (props: Partial<SidebarPanelProps> = {}) =>
   render(
@@ -782,6 +811,181 @@ describe('SidebarPanel', () => {
       // It can be tried again.
       expect(button('Clip selection').disabled).toBe(false);
     });
+  });
+
+  describe('with a video', () => {
+    const videoPart = () => screen.queryByRole('region', { name: 'This video' });
+    const clipGroup = () => screen.getByRole('group', { name: 'Clip' });
+    const buttons = () =>
+      Array.from(clipGroup().querySelectorAll('button')).map((button) => button.textContent);
+
+    it('puts its button first, and Clip selection below only with a selection', () => {
+      const { unmount } = renderPanel({ video: videoOf() });
+      expect(buttons()).toEqual(['Note 18:02', 'Clip page']);
+      unmount();
+
+      renderPanel({ video: videoOf(), canClipSelection: true });
+      expect(buttons()).toEqual(['Note 18:02', 'Clip page', 'Clip selection']);
+      expect(
+        screen.getByRole('button', { name: 'Clip selection' }).parentElement!.className,
+      ).toContain('col-span-2');
+    });
+
+    it('keeps Clip selection while it says how its clip went', () => {
+      const { unmount } = renderPanel({ video: videoOf(), clip: idleClip({ done: 'selection' }) });
+      expect(buttons()).toContain('Clip selection');
+      unmount();
+      renderPanel({
+        video: videoOf(),
+        clip: idleClip({ error: { action: 'selection', message: 'No' } }),
+      });
+      expect(buttons()).toContain('Clip selection');
+    });
+
+    it('has the buttons of any page without one', () => {
+      renderPanel({ video: videoOf({ hasVideo: false, url: null, entries: [] }) });
+      expect(buttons()).toEqual(['Clip page', 'Clip selection']);
+      expect(videoPart()).toBeNull();
+    });
+
+    it('says why a time was not noted under the buttons', () => {
+      renderPanel({ video: videoOf({ noteError: 'Cannot connect to Logseq' }) });
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent).toBe('Cannot connect to Logseq');
+      expect(screen.getByRole('banner').contains(alert)).toBe(true);
+      expect(
+        screen.getByRole('button', { name: 'Note 18:02' }).getAttribute('aria-describedby'),
+      ).toBe(alert.id);
+    });
+
+    it('says why a jump went nowhere', () => {
+      renderPanel({ video: videoOf({ seekError: "Couldn't jump to this time" }) });
+      expect(screen.getByRole('status').textContent).toBe("Couldn't jump to this time");
+    });
+
+    it('shows its moments above the highlights, with a line between the parts', () => {
+      renderPanel({ video: videoOf() });
+      expect(
+        videoPart()!.compareDocumentPosition(highlightsPart()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.getAllByRole('separator')).toHaveLength(2);
+
+      cleanup();
+      renderPanel({ video: videoOf(), highlights: [], recall: recallOf({ result: found([]) }) });
+      expect(separator()).toBeNull();
+      expect(emptyState()).toBeNull();
+    });
+
+    it('is empty like any page without moments, once they were read', () => {
+      const nothing = { highlights: [], recall: recallOf({ result: found([]) }) };
+      const { unmount } = renderPanel({
+        ...nothing,
+        video: videoOf({ entries: [], loading: true }),
+      });
+      expect(emptyState()).toBeNull();
+      unmount();
+      renderPanel({ ...nothing, video: videoOf({ entries: [] }) });
+      expect(videoPart()).toBeNull();
+      expect(emptyState()).not.toBeNull();
+    });
+
+    it('does not repeat its moments in what Logseq has about the page', () => {
+      const other = { id: 2, name: 'talks', originalName: 'Talks', uuid: 'p2' };
+      const moment = block('m1', '<p>03:15</p>');
+      const nested = {
+        ...block('clip', '<p>the clip</p>'),
+        page: other,
+        children: [block('m2', '<p>08:40</p>'), block('n1', '<p>a comment</p>')],
+      };
+      const video = videoOf({
+        entries: [
+          { uuid: 'm1', seconds: 195, notes: [] },
+          { uuid: 'm2', seconds: 520, notes: [] },
+        ],
+      });
+      renderPanel({
+        video,
+        highlights: [],
+        recall: recallOf({ result: { ...found([moment, nested]), pages: [page, other] } }),
+      });
+      const recalled = recallPart()!.textContent!;
+      expect(recalled).toContain('the clip');
+      expect(recalled).toContain('a comment');
+      expect(recalled).not.toContain('08:40');
+      // Its page had nothing else.
+      expect(recalled).not.toContain('Reading');
+      cleanup();
+
+      renderPanel({ video, highlights: [], recall: recallOf({ result: found([moment]) }) });
+      expect(recallPart()).toBeNull();
+      expect(separator()).toBeNull();
+    });
+
+    it('says once that Logseq cannot be reached, and tries both again', () => {
+      const retry = vi.fn();
+      const onRetryRecall = vi.fn();
+      const video = videoOf({ entries: [], error: 'Cannot connect to Logseq', retry });
+      renderPanel({
+        video,
+        recall: recallOf({ error: 'Cannot connect to Logseq', result: null }),
+        onRetryRecall,
+      });
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(onRetryRecall).toHaveBeenCalledTimes(1);
+      expect(retry).toHaveBeenCalledTimes(1);
+      cleanup();
+
+      // Only the moments could not be read.
+      renderPanel({ video });
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(retry).toHaveBeenCalledTimes(2);
+    });
+
+    it('goes back from a search to a moment that was just noted', () => {
+      const clear = vi.fn();
+      const search = idleSearch({ query: 'q', submitted: 'q', result: found(), clear });
+      const { rerender } = renderPanel({ video: videoOf(), search });
+      expect(clear).not.toHaveBeenCalled();
+      rerender(
+        <SidebarPanel
+          status="ready"
+          highlights={[]}
+          notice={null}
+          onSelect={noop}
+          onDelete={noop}
+          onUpdateNote={async () => {}}
+          recall={recallOf()}
+          onRetryRecall={noop}
+          search={search}
+          video={videoOf({ focus: { uuid: 'm1' } })}
+          clip={idleClip()}
+          canClipSelection={false}
+          onOpenSettings={noop}
+        />,
+      );
+      expect(clear).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it.each([
+    ['zh-CN', '搜索 Logseq', '剪藏页面', '剪藏选区', '用模板剪藏页面'],
+    ['zh-TW', '搜尋 Logseq', '剪存頁面', '剪存選取範圍', '用範本剪存頁面'],
+  ])('names its search and clip buttons in %s', async (language, search, page, selection, menu) => {
+    await act(() => i18n.changeLanguage(language));
+    try {
+      renderPanel({ templates: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] });
+
+      expect(screen.getByRole('searchbox', { name: search })).toBe(
+        screen.getByPlaceholderText(search),
+      );
+      for (const name of [page, selection, menu]) {
+        expect(screen.getByRole('button', { name })).not.toBeNull();
+      }
+    } finally {
+      await act(() => i18n.changeLanguage('en'));
+    }
   });
 
   it('shows the notice', () => {

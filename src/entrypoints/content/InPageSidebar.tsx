@@ -13,6 +13,7 @@ import { useCommandShortcuts } from '@/hooks/use-command-shortcuts';
 import { useLogseqSearch } from '@/hooks/use-logseq-search';
 import { usePageHighlights } from '@/hooks/use-page-highlights';
 import { usePageRecall } from '@/hooks/use-page-recall';
+import { useVideoTimeline, type VideoHost } from '@/hooks/use-video-timeline';
 import { useStorageItem } from '@/hooks/use-storage-item';
 import { sendMessage } from '@/types/messaging';
 import { HighlightManager } from '@/utils/highlight-manager';
@@ -27,6 +28,7 @@ import { zIndex } from '@/utils/z-index';
 import '@/assets/globals.css';
 import { hasClippableSelection, runClipCommand } from './QuickCapture';
 import { applySidebarDock, removeSidebarDock } from './sidebar-dock';
+import { noteVideoMoment, readVideo, seekVideo } from './video';
 
 interface InPageSidebarProps {
   url: string;
@@ -36,6 +38,13 @@ const openSettings = () => {
   sendMessage('app:openOptions').catch((error) =>
     log.error('[InPageSidebar] Failed to open the options page:', error),
   );
+};
+
+/** The video is in this document. */
+const videoHost: VideoHost = {
+  readState: async () => readVideo(),
+  noteMoment: noteVideoMoment,
+  seek: async (moment) => seekVideo(moment),
 };
 
 const logError = (what: string) => (error: unknown) =>
@@ -98,6 +107,8 @@ export function InPageSidebar({ url }: InPageSidebarProps) {
     url,
   );
 
+  const video = useVideoTimeline(url, videoHost);
+
   const handleSelect = async (id: string) => {
     setNotice(null);
     const found = await HighlightManager.getInstance().scrollToHighlight(id);
@@ -134,6 +145,7 @@ export function InPageSidebar({ url }: InPageSidebarProps) {
           recall={recall}
           onRetryRecall={retryRecall}
           search={search}
+          video={video}
           clip={clip}
           templates={clipTemplates}
           shortcuts={shortcuts}

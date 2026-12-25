@@ -34,6 +34,9 @@
     "sync": {
       "clipGone": "該剪存已從 Logseq 中刪除，因此評論未同步。",
       "graphMismatch": "這則醒目標示剪存到了圖譜「{{clipped}}」，但 Logseq 目前開啟的是「{{open}}」。請開啟「{{clipped}}」以同步評論。"
+    },
+    "video": {
+      "momentGone": "這個時間點已從 Logseq 中刪除，因此筆記未儲存。"
     }
   },
   "common": {
@@ -83,6 +86,10 @@
       "settings": "Logseq Copilot 設定",
       "showMore": "再顯示 {{hidden}} 項",
       "showMorePages": "再顯示 {{hidden}} 個頁面"
+    },
+    "video": {
+      "adPlaying": "廣告播放時無法記下時間點。",
+      "noVideo": "這個頁面上沒有可以記錄的影片。"
     }
   },
   "options": {
@@ -394,7 +401,10 @@
         "floatingButton": "浮動按鈕",
         "highlightClippedText": "醒目標示已剪存的文字",
         "shortcut": "剪存快速鍵",
-        "title": "剪存備註"
+        "title": "剪存備註",
+        "videoNotes": "影片筆記",
+        "videoNotesJournal": "當天日誌",
+        "videoNotesPage": "每部影片一頁"
       },
       "description": "管理 Logseq Copilot 擴充功能的各項設定。",
       "experimental": {
@@ -485,6 +495,12 @@
     }
   },
   "sidebar": {
+    "clip": {
+      "page": "剪存頁面",
+      "pageWithTemplate": "用範本剪存頁面",
+      "selection": "剪存選取範圍",
+      "selectionWithTemplate": "用範本剪存選取範圍"
+    },
     "empty": {
       "nothingYet": "這個頁面還沒有內容",
       "unavailable": "無法在這個頁面使用"
@@ -492,11 +508,14 @@
     "errors": {
       "deleteHighlight": "無法刪除醒目標示",
       "highlightNotFound": "在頁面上找不到這則醒目標示",
+      "jumpVideo": "無法跳到這個時間",
       "noTab": "沒有可剪存的分頁。",
+      "noteTime": "無法記下時間點",
       "recallFailed": "無法搜尋 Logseq",
       "reloadPage": "重新整理頁面後才能跳到醒目標示",
       "saveNote": "無法儲存備註",
-      "searchFailed": "搜尋失敗"
+      "searchFailed": "搜尋失敗",
+      "videoTimeline": "無法讀取這部影片的筆記"
     },
     "highlights": {
       "daysAgo": "{{days}} 天前",
@@ -508,6 +527,18 @@
     },
     "pin": {
       "button": "釘選"
+    },
+    "search": {
+      "placeholder": "搜尋 Logseq"
+    },
+    "video": {
+      "adPlaying": "廣告播放中",
+      "addNote": "新增筆記",
+      "heading": "這部影片",
+      "jumpTo": "跳到 {{time}}",
+      "notePlaceholder": "筆記（按 Enter 儲存）",
+      "noteTime": "記下 {{time}}",
+      "noted": "已記下"
     }
   }
 }

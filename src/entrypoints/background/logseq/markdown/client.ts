@@ -169,6 +169,19 @@ export default class LogseqClient
     return await this.baseJson('logseq.DB.datascriptQuery', [query]);
   };
 
+  /**
+   * Makes the page `name` with page properties, without opening it in Logseq.
+   * They are its first block, so no empty one is made: appendBlockInPage on a
+   * page that does not exist leaves an empty first block.
+   */
+  public createPage = async (name: string, properties: Record<string, string>) => {
+    return await this.baseJson('logseq.Editor.createPage', [
+      name,
+      properties,
+      { redirect: false, createFirstBlock: false },
+    ]);
+  };
+
   public getUserConfig = async () => {
     return await this.catchIssues(
       async () => await this.baseJson('logseq.App.getUserConfigs', []),

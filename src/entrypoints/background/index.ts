@@ -39,6 +39,7 @@ import { clipErrorMessage } from '@/utils/clip-feedback';
 import { isLogseqUrl } from '@/utils/logseq-url';
 import { startSidebarAction } from './sidebar-action';
 import { checkHighlightLinks, syncHighlightNote } from './highlight-sync';
+import { addVideoNote, noteVideoMoment, videoTimeline } from './video-notes';
 
 const CANNOT_CLIP_PAGE = 'Cannot clip this page: extensions cannot run on it.';
 
@@ -136,6 +137,12 @@ export default defineBackground({
     });
 
     onMessage('logseq:graphKind', () => getGraphKind());
+
+    onMessage('logseq:noteVideoMoment', ({ data }) => noteVideoMoment(data));
+
+    onMessage('logseq:videoTimeline', ({ data }) => videoTimeline(data.url));
+
+    onMessage('logseq:addVideoNote', ({ data }) => addVideoNote(data.uuid, data.note));
 
     onMessage('app:openOptions', async () => {
       browser.runtime.openOptionsPage();

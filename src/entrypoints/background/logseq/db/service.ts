@@ -7,7 +7,7 @@ import LogseqClient from './client';
 import { renderBlock, resolveBlockRefs } from '../tool';
 import { LogseqServiceInterface } from '../interfaces';
 import { blockUuid, writeClipBlocks } from '../clip-blocks';
-import { createNoteBlockApi } from '../note-blocks';
+import { createNoteBlockApi, throwIfError } from '../note-blocks';
 import { findGroupTarget, type GroupRequest } from '../clip-group';
 import { expandClips } from '../clip-recall';
 import type { ClipBlock } from '@/utils/clip-template';
@@ -20,6 +20,7 @@ import type { RecallResult } from '@/types/recall';
 import { recall, type RecallOptions } from '../recall/recall';
 import { DBRecallSource } from '../recall/db-source';
 import { createDbImageStore } from './image-store';
+import { apiPage, blocksWithQuery, readTextRows } from '../page-blocks';
 import type { ImageFile } from '../image-assets';
 import {
   getBlockMarker,
@@ -41,6 +42,9 @@ import {
 import { t } from '@/i18n/core';
 
 export { getBlockMarker };
+
+/** Set on a deleted page, which stays in the graph for a while. */
+const DELETED_AT = ':logseq.property/deleted-at';
 
 /** Set on the classes Logseq ships (Task, Page, ...). */
 const BUILT_IN_PROPERTY = ':logseq.property/built-in?';
@@ -465,6 +469,36 @@ export default class LogseqDBService implements LogseqServiceInterface {
       },
       target,
     );
+  }
+
+  /** Without the blocks of deleted pages: they are still in the graph. */
+  public async blocksWith(text: string) {
+    return readTextRows(
+      await this.client.datascriptQuery(
+        blocksWithQuery(
+          text,
+          {
+            text: ':block/title',
+            pageName: ':block/title',
+            // Two pages of a DB graph can have the same name.
+            pageRef: ':block/uuid',
+          },
+          `(not [?p ${DELETED_AT}]) (not [?p :logseq.property/hide? true])`,
+        ),
+      ),
+    );
+  }
+
+  /** Takes no properties, see the interface. */
+  public async openPage(name: string) {
+    const page: any = await this.client.getPage({ name });
+    if (!page) return apiPage(await this.client.createPage(name), 'uuid');
+    // Logseq finds a deleted page by its name too, and restores it when the
+    // user makes a page of that name.
+    if (page[DELETED_AT]) {
+      throwIfError(await this.client.restorePage(page.uuid));
+    }
+    return apiPage(page, 'uuid');
   }
 
   /** The tags of the graph, as getAllTags answers them. */

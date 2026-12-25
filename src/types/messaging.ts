@@ -11,6 +11,7 @@ import type { ClipCommandOptions } from '@/utils/clip-feedback';
 import type { GraphKind, GraphProperty, GraphTag } from '@/utils/storage';
 import type { ClipResult } from './clip';
 import type { PageImage } from '@/utils/image-bytes';
+import type { NotedMoment, VideoMoment, VideoState, VideoTimelineEntry } from './video-note';
 
 // Define all message types for cross-context communication
 export interface MessagingProtocol {
@@ -90,6 +91,25 @@ export interface MessagingProtocol {
   /** Whether Logseq has a file or a DB graph open; null when unreachable. */
   'logseq:graphKind': () => GraphKind;
 
+  /**
+   * Writes a moment of a video to Logseq, where the "Video notes" setting says
+   * (background/video-notes.ts). A moment that is there already is not written
+   * again. Rejects with a readable message when nothing was written.
+   */
+  'logseq:noteVideoMoment': (data: VideoMoment) => NotedMoment;
+
+  /**
+   * The moments of the video `url` (canonical) in the open graph, by time.
+   * Rejects with a readable message when Logseq cannot be read.
+   */
+  'logseq:videoTimeline': (data: { url: string }) => VideoTimelineEntry[];
+
+  /**
+   * Adds `note` as a new child block, the last one, of the moment `uuid`. Never
+   * changes a block that is there. Rejects with a readable message.
+   */
+  'logseq:addVideoNote': (data: { uuid: string; note: string }) => void;
+
   'logseq:changeBlockMarker': (data: {
     uuid: string;
     marker: string;
@@ -137,6 +157,21 @@ export interface MessagingProtocol {
    * of the viewport. Resolves to false when the page has no such highlight.
    */
   'content:scrollToHighlight': (data: { id: string }) => boolean;
+
+  /** The video the page plays; null on pages without one we can note. */
+  'content:videoState': () => VideoState | null;
+
+  /**
+   * Sent by the browser sidebar: note the moment the video is at when this
+   * arrives. Rejects with a readable message, shown by the sender.
+   */
+  'content:noteVideoMoment': () => NotedMoment;
+
+  /**
+   * Sent by the browser sidebar: move the video to `seconds`, playing or paused
+   * as it is. False when the page no longer plays the video `url`.
+   */
+  'content:seekVideo': (data: { url: string; seconds: number }) => boolean;
 
   /**
    * From the background only, for "Save images to Logseq": the image at `url`

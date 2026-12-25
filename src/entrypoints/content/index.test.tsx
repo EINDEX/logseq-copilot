@@ -339,6 +339,38 @@ describe('content script startup', () => {
       expect(scroll).toHaveBeenLastCalledWith('gone');
     });
 
+    it('reads, notes and moves the video of the page from the start', async () => {
+      const VIDEO = 'https://www.youtube.com/watch?v=abc';
+      const setURL = (url: string) =>
+        (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
+      vi.spyOn(HighlightService, 'getCurrentPageHighlights').mockReturnValue(
+        new Promise(() => {}),
+      );
+      void (contentScript as any).main({ onInvalidated: vi.fn() });
+      const send = (name: string, data?: unknown) =>
+        messaging.handlers.get(name)!({ data, sender: { id: fakeBrowser.runtime.id } } as never);
+
+      expect(send('content:videoState')).toBeNull();
+      setURL(VIDEO);
+      try {
+        document.body.innerHTML = '<video></video>';
+        const video = document.querySelector('video')!;
+        video.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+        Object.defineProperty(video, 'currentTime', { value: 12, writable: true });
+
+        expect(send('content:videoState')).toEqual({ url: VIDEO, seconds: 12 });
+        await send('content:noteVideoMoment');
+        expect(messaging.sendMessage).toHaveBeenCalledWith(
+          'logseq:noteVideoMoment',
+          expect.objectContaining({ url: VIDEO, seconds: 12 }),
+        );
+        expect(send('content:seekVideo', { url: VIDEO, seconds: 40 })).toBe(true);
+        expect(video.currentTime).toBe(40);
+      } finally {
+        setURL('http://localhost:3000/');
+      }
+    });
+
     it('follows highlights changed in other contexts from the start, whatever the float button setting', async () => {
       await fakeBrowser.storage.local.set({ highlights: [saved] });
       const removed = vi.fn();

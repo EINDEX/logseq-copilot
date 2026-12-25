@@ -1,5 +1,6 @@
 import type { HighlightData } from '@/types/highlight';
 import type { ClipResult } from '@/types/clip';
+import type { NotedMoment } from '@/types/video-note';
 import log from './logger';
 
 /**
@@ -22,6 +23,8 @@ export type ContentEventMap = {
   clipFailed: { message: string };
   // A clip started in the page is in Logseq: QuickCapture says where it went.
   clipped: { result: ClipResult; feedback: 'page' | 'sender' };
+  // The clip shortcut noted a moment of the video: QuickCapture says so.
+  videoNoted: NotedMoment;
 };
 
 type Listener<T> = (payload: T) => void;

@@ -285,6 +285,25 @@ export default class LogseqClient extends LogseqClientBase implements LogseqClie
     return await this.baseText('logseq.Editor.addBlockTag', [uuid, tagUuid]);
   };
 
+  /** A datascript query over the graph; the rows come back as arrays. */
+  public datascriptQuery = async (query: string) => {
+    return await this.baseJson('logseq.DB.datascriptQuery', [query]);
+  };
+
+  /** Makes the page `name`, without opening it in Logseq. */
+  public createPage = async (name: string) => {
+    return await this.baseJson('logseq.Editor.createPage', [
+      name,
+      {},
+      { redirect: false },
+    ]);
+  };
+
+  /** Takes a deleted page out of the Recycle page (Logseq 2.x). */
+  public restorePage = async (uuid: string) => {
+    return await this.baseJson('logseq.Editor.restorePage', [uuid]);
+  };
+
   /**
    * A datascript query that finds one uuid (`[:find ?u . ...]`). The API
    * answers a found string as plain text, nothing as `null`.

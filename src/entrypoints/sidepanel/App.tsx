@@ -7,6 +7,7 @@ import { useCommandShortcuts } from '@/hooks/use-command-shortcuts';
 import { useLogseqSearch } from '@/hooks/use-logseq-search';
 import { usePageHighlights } from '@/hooks/use-page-highlights';
 import { usePageRecall } from '@/hooks/use-page-recall';
+import { useVideoTimeline } from '@/hooks/use-video-timeline';
 import { sendMessage } from '@/types/messaging';
 import log from '@/utils/logger';
 import { openLogseqLinksFromBackground } from '@/utils/logseq-links';
@@ -109,6 +110,13 @@ export default function App() {
     url,
   );
 
+  // The video is in the page: its content script reads, notes and moves it.
+  const video = useVideoTimeline(url, {
+    readState: async () => sendMessage('content:videoState', undefined, tabId),
+    noteMoment: async () => sendMessage('content:noteVideoMoment', undefined, tabId),
+    seek: async (moment) => sendMessage('content:seekVideo', moment, tabId),
+  });
+
   // `logseq:` links are opened by the background, like in the sidebar drawn
   // on pages: followed here, they would load in this page.
   const root = useRef<HTMLDivElement>(null);
@@ -155,6 +163,7 @@ export default function App() {
         recall={recall}
         onRetryRecall={retryRecall}
         search={search}
+        video={video}
         clip={clip}
         templates={clipTemplates}
         shortcuts={shortcuts}

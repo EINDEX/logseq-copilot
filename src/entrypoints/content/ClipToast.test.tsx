@@ -67,6 +67,26 @@ describe('ClipToast', () => {
     expect(toast()).toBeNull();
   });
 
+  it('says which moment of a video was noted, and where, whatever the templates', async () => {
+    await templates.setValue([TWO[0]]);
+    render(<ClipToast />);
+    await act(async () => {
+      contentEvents.emit('videoNoted', {
+        url: 'https://www.youtube.com/watch?v=abc',
+        seconds: 1082,
+        uuid: 'm1',
+        page: 'A talk',
+      });
+    });
+
+    expect(toast()!.querySelector('[data-clip-toast-time]')!.textContent).toBe('18:02');
+    expect(toast()!.querySelector('[data-clip-toast-page]')!.textContent).toBe('A talk');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CLIP_TOAST_MS);
+    });
+    expect(toast()).toBeNull();
+  });
+
   it('is not shown for a clip whose feedback is the sender’s', async () => {
     render(<ClipToast />);
     await clipped('sender');

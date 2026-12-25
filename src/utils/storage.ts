@@ -1,6 +1,7 @@
 import { BUILT_IN_TEMPLATES } from './default-templates';
 import { storage } from '#imports';
 import { HighlightData } from '@/types/highlight';
+import type { NotedMoment, VideoNoteLocation } from '@/types/video-note';
 import log from './logger';
 
 export type LogseqCopliotConfig = {
@@ -12,6 +13,8 @@ export type LogseqCopliotConfig = {
   highlightClippedText: boolean;
   /** Experimental: store the images of a clip in the graph's assets. */
   saveImagesToLogseq: boolean;
+  /** Where the moments of a video go. */
+  videoNoteLocation: VideoNoteLocation;
   clipNoteLocation: string;
   clipNoteCustomPage: string;
   clipNoteTemplate: string;
@@ -514,6 +517,22 @@ export const saveImagesToLogseqItem = storage.defineItem<boolean>(
   },
 );
 
+/** A page per video by default, or today's journal (background/video-notes.ts). */
+export const videoNoteLocationItem = storage.defineItem<VideoNoteLocation>(
+  'local:videoNoteLocation',
+  {
+    fallback: 'videoPage',
+  },
+);
+
+/**
+ * The moment noted last, written by the background: the sidebar watches it to
+ * show the moment. `at` makes noting the same moment again a change too.
+ */
+export const lastNotedMomentItem = storage.defineItem<
+  (NotedMoment & { at: number }) | null
+>('local:lastNotedMoment', { fallback: null });
+
 export const clipNoteLocationItem = storage.defineItem<string>(
   'local:clipNoteLocation',
   {
@@ -547,6 +566,7 @@ export const getLogseqCopliotConfig =
       enableClipNoteFloatButton,
       highlightClippedText,
       saveImagesToLogseq,
+      videoNoteLocation,
       clipNoteLocation,
       clipNoteCustomPage,
       clipNoteTemplate,
@@ -558,6 +578,7 @@ export const getLogseqCopliotConfig =
       enableClipNoteFloatButtonItem.getValue(),
       highlightClippedTextItem.getValue(),
       saveImagesToLogseqItem.getValue(),
+      videoNoteLocationItem.getValue(),
       clipNoteLocationItem.getValue(),
       clipNoteCustomPageItem.getValue(),
       clipNoteTemplateItem.getValue(),
@@ -571,6 +592,7 @@ export const getLogseqCopliotConfig =
       enableClipNoteFloatButton,
       highlightClippedText,
       saveImagesToLogseq,
+      videoNoteLocation,
       clipNoteLocation,
       clipNoteCustomPage,
       clipNoteTemplate,
@@ -612,6 +634,11 @@ export const saveLogseqCopliotConfig = async (
       saveImagesToLogseqItem.setValue(updates.saveImagesToLogseq),
     );
   }
+  if (updates.videoNoteLocation !== undefined) {
+    updatePromises.push(
+      videoNoteLocationItem.setValue(updates.videoNoteLocation),
+    );
+  }
   if (updates.clipNoteLocation !== undefined) {
     updatePromises.push(
       clipNoteLocationItem.setValue(updates.clipNoteLocation),
@@ -640,6 +667,7 @@ export const storageItems = {
   enableClipNoteFloatButton: enableClipNoteFloatButtonItem,
   highlightClippedText: highlightClippedTextItem,
   saveImagesToLogseq: saveImagesToLogseqItem,
+  videoNoteLocation: videoNoteLocationItem,
   clipNoteLocation: clipNoteLocationItem,
   clipNoteCustomPage: clipNoteCustomPageItem,
   clipNoteTemplate: clipNoteTemplateItem,

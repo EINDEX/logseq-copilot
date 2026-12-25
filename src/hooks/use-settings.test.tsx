@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { fakeBrowser } from 'wxt/testing';
-import { logseqHostNameItem, versionItem } from '@/utils/storage';
+import { logseqHostNameItem, versionItem, videoNoteLocationItem } from '@/utils/storage';
 import { useSettings } from './use-settings';
 
 // Storage rejects with something that is not an Error: the hook has its own
@@ -78,5 +78,21 @@ describe('useSettings errors', () => {
     await act(() => result.current.resetSettings());
 
     expect(result.current.error).toBe('Failed to reset settings');
+  });
+});
+
+describe('the "Video notes" setting', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('is a page per video, until the user changes it', async () => {
+    const { result } = await mount();
+    expect(result.current.settings!.videoNoteLocation).toBe('videoPage');
+
+    await act(() => result.current.updateSettings({ videoNoteLocation: 'journal' }));
+
+    expect(result.current.settings!.videoNoteLocation).toBe('journal');
+    expect(await videoNoteLocationItem.getValue()).toBe('journal');
+    await act(() => result.current.resetSettings());
+    expect(result.current.settings!.videoNoteLocation).toBe('videoPage');
   });
 });

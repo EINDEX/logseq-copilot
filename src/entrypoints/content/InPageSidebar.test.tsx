@@ -62,6 +62,7 @@ import { createShadowRootUi } from 'wxt/utils/content-script-ui/shadow-root';
 import { contentEvents } from '@/utils/content-events';
 import { HighlightManager } from '@/utils/highlight-manager';
 import log from '@/utils/logger';
+import { lastNotedMomentItem } from '@/utils/storage';
 import { InPageSidebar, startInPageSidebar } from './InPageSidebar';
 
 const PAGE = 'https://one.example/page';
@@ -255,6 +256,99 @@ describe('InPageSidebar', () => {
 
     expect(screen.queryByText(/about \/books/)).toBeNull();
     expect(await screen.findByText(/about \/next/)).not.toBeNull();
+  });
+
+  describe('a video', () => {
+    const VIDEO = 'https://www.youtube.com/watch?v=abc';
+    const setURL = (url: string) =>
+      (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL(url);
+    let video: HTMLVideoElement;
+    let shadow: ShadowRoot;
+    let fullscreen: Element | null;
+
+    beforeEach(() => {
+      setURL(VIDEO);
+      video = document.createElement('video');
+      video.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+      Object.defineProperty(video, 'currentTime', { value: 1082, writable: true });
+      const host = document.createElement('div');
+      document.body.append(video, host);
+      shadow = host.attachShadow({ mode: 'open' });
+      fullscreen = null;
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        get: () => fullscreen,
+      });
+      sendMessage.mockImplementation(async (type: string) =>
+        type === 'logseq:videoTimeline'
+          ? [{ uuid: 'm1', seconds: 195, notes: ['first note'] }]
+          : undefined,
+      );
+    });
+
+    afterEach(() => {
+      cleanup();
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+      document.body.replaceChildren();
+      setURL('http://localhost:3000/');
+    });
+
+    const renderInShadow = async () => {
+      const container = document.createElement('div');
+      shadow.append(container);
+      const view = render(<InPageSidebar url={VIDEO} />, { container });
+      await view.findByText('first note');
+      return view;
+    };
+    const noteMoment = () =>
+      act(async () => {
+        await lastNotedMomentItem.setValue({
+          url: VIDEO,
+          seconds: 195,
+          uuid: 'm1',
+          page: 'A talk',
+          at: 1,
+        });
+      });
+
+    it('is noted and moved in this page, with no message on the page', async () => {
+      const noted = vi.fn();
+      const off = contentEvents.on('videoNoted', noted);
+      const view = await renderInShadow();
+
+      await act(async () => {
+        fireEvent.click(await view.findByRole('button', { name: 'Note 18:02' }));
+      });
+      expect(sendMessage).toHaveBeenCalledWith(
+        'logseq:noteVideoMoment',
+        expect.objectContaining({ url: VIDEO, seconds: 1082 }),
+      );
+      expect(noted).not.toHaveBeenCalled();
+      off();
+
+      await act(async () => {
+        fireEvent.click(view.getByRole('button', { name: 'Jump to 03:15' }));
+      });
+      expect(video.currentTime).toBe(195);
+    });
+
+    it('gives the keyboard to the note, and back to the page on Escape', async () => {
+      const view = await renderInShadow();
+      await noteMoment();
+      const box = view.getByRole('textbox', { name: 'Note' });
+      expect(shadow.activeElement).toBe(box);
+
+      fireEvent.keyDown(box, { key: 'Escape' });
+      expect(shadow.activeElement).toBeNull();
+    });
+
+    it('leaves the keyboard to a video in full screen, which covers the sidebar', async () => {
+      const view = await renderInShadow();
+      fullscreen = video;
+      await noteMoment();
+      expect(view.getByRole('textbox', { name: 'Note' })).not.toBeNull();
+      expect(shadow.activeElement).toBeNull();
+    });
   });
 
   describe('clipping', () => {

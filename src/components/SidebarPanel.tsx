@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type MouseEvent } from 'react';
 import { IconNotes, IconRefresh, IconSettings } from '@tabler/icons-react';
 import {
   Check,
@@ -12,6 +12,12 @@ import {
 } from 'lucide-react';
 import { HighlightList } from '@/components/HighlightList';
 import { LogseqResultList } from '@/components/LogseqResultList';
+import {
+  hasVideoRows,
+  NOTE_TIME_ERROR_ID,
+  NoteTimeButton,
+  VideoTimeline,
+} from '@/components/VideoTimeline';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -24,8 +30,10 @@ import { TASK_TEMPLATE_ID } from '@/utils/default-templates';
 import type { ClipAction, ClipActions } from '@/hooks/use-clip-actions';
 import type { LogseqSearch } from '@/hooks/use-logseq-search';
 import type { PageRecallState } from '@/hooks/use-page-recall';
+import type { VideoTimelineState } from '@/hooks/use-video-timeline';
 import type { HighlightData } from '@/types/highlight';
-import type { LogseqSearchResult } from '@/types/logseqBlock';
+import type { LogseqBlockType, LogseqSearchResult } from '@/types/logseqBlock';
+import type { VideoTimelineEntry } from '@/types/video-note';
 import { graphUrl } from '@/utils/logseq-url';
 import { useTranslation } from '@/i18n/react';
 
@@ -34,6 +42,33 @@ const hasResults = (result: LogseqSearchResult | null): result is LogseqSearchRe
   !!result &&
   ((result.blocks ?? []).some((block) => block.html || block.children?.length) ||
     (result.pages ?? []).some((page) => !!page?.name));
+
+/**
+ * `result` without the moments the timeline shows, wherever they are in it, and
+ * without the pages that have nothing else.
+ */
+const withoutMoments = (
+  result: LogseqSearchResult | null,
+  moments: VideoTimelineEntry[],
+): LogseqSearchResult | null => {
+  if (!result || moments.length === 0) return result;
+  const uuids = new Set(moments.map(({ uuid }) => uuid));
+  const pagesOf = (blocks: LogseqBlockType[]) => new Set(blocks.map(({ page }) => page?.name));
+  const prune = (blocks: LogseqBlockType[]): LogseqBlockType[] =>
+    blocks
+      .filter(({ uuid }) => !uuids.has(uuid))
+      .map((block) => (block.children ? { ...block, children: prune(block.children) } : block));
+  const blocks = prune(result.blocks ?? []);
+  const before = pagesOf(result.blocks ?? []);
+  const after = pagesOf(blocks);
+  return {
+    ...result,
+    blocks,
+    pages: (result.pages ?? []).filter(
+      (page) => !before.has(page?.name) || after.has(page?.name),
+    ),
+  };
+};
 
 /**
  * Web links in Logseq blocks open in a new tab: followed in place they would
@@ -74,6 +109,8 @@ const ErrorRow = ({ message, onRetry }: { message: string; onRetry: () => void }
     </Button>
   </div>
 );
+
+const PartSeparator = () => <div role="separator" className="-mx-3 my-2.5 h-px bg-border" />;
 
 const EmptyState = ({ children }: { children: string }) => (
   <div className="py-10 text-center">
@@ -117,13 +154,15 @@ interface ClipButtonProps {
   onClick: () => void;
   /** The button is the left half of a split button. */
   split?: boolean;
+  /** The button fills its row. */
+  wide?: boolean;
 }
 
 /**
  * A clip action: a spinner while it clips, a check for a moment once it has,
  * marked invalid (and described by #clip-error) when it failed.
  */
-const ClipButton = ({ action, clip, icon: Icon, label, disabled, onClick, split }: ClipButtonProps) => {
+const ClipButton = ({ action, clip, icon: Icon, label, disabled, onClick, split, wide }: ClipButtonProps) => {
   const failed = clip.error?.action === action;
   const ActionIcon =
     clip.clipping === action ? LoaderCircle : clip.done === action ? Check : Icon;
@@ -140,7 +179,7 @@ const ClipButton = ({ action, clip, icon: Icon, label, disabled, onClick, split 
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={`h-8 min-w-0 gap-1.5 px-2 font-normal dark:aria-invalid:border-destructive data-[done]:text-foreground ${
-        split ? 'flex-1 justify-center rounded-r-none' : ''
+        split ? 'flex-1 justify-center rounded-r-none' : wide ? 'flex-1' : ''
       }`}
     >
       <ActionIcon
@@ -159,7 +198,7 @@ const ClipButton = ({ action, clip, icon: Icon, label, disabled, onClick, split 
 };
 
 interface TemplateMenuProps {
-  /** What the menu is for, e.g. "Clip page". */
+  /** What the menu is for, e.g. "Clip page with a template". */
   label: string;
   templates: ClipTemplateOption[];
   shortcuts: Record<string, string>;
@@ -189,7 +228,7 @@ const TemplateMenu = ({ label, templates, shortcuts, disabled, container, onPick
       <button
         type="button"
         disabled={disabled}
-        aria-label={`${label} with a template`}
+        aria-label={label}
         onMouseDown={(event) => event.preventDefault()}
         className={buttonVariants({
           variant: 'outline',
@@ -267,6 +306,11 @@ export interface SidebarPanelProps {
    * is shown, it takes the place of the page's highlights and recall.
    */
   search: LogseqSearch;
+  /**
+   * The video of the page and its moments in Logseq (useVideoTimeline). Above
+   * the highlights, and its button takes the first place in the header.
+   */
+  video?: VideoTimelineState;
   /** Clip page and Clip selection, run by the host (useClipActions). */
   clip: ClipActions;
   /**
@@ -292,8 +336,9 @@ export interface SidebarPanelProps {
 
 /**
  * The sidebar: the browser's own (an extension page) and the one drawn on
- * pages of browsers without it. The page's highlights, then what Logseq has
- * about the page, a full-width line between them; a part with nothing to
+ * pages of browsers without it. The moments of the page's video, its
+ * highlights, then what Logseq has about the page, a full-width line between
+ * them; a part with nothing to
  * show is left out. It only renders its props (`logseq:` links are left to
  * the host), and fills the height of its parent. Keep it free of imports from
  * the content script entrypoint.
@@ -309,6 +354,7 @@ export function SidebarPanel({
   recall,
   onRetryRecall,
   search,
+  video,
   clip,
   templates = [],
   shortcuts = {},
@@ -325,12 +371,36 @@ export function SidebarPanel({
   const graph = recall.result?.graph ?? search.result?.graph;
   const searching = search.submitted !== null;
   const showHighlights = status === 'ready' && highlights.length > 0;
-  const recallResult = hasResults(recall.result) ? recall.result : null;
+  const entries = video?.entries;
+  const otherBlocks = useMemo(
+    () => withoutMoments(recall.result, entries ?? []),
+    [recall.result, entries],
+  );
+  const recallResult = hasResults(otherBlocks) ? otherBlocks : null;
   const showRecall = !!recall.error || !!recallResult;
-  // Nothing at all only once both are known: no empty state that flashes
+  // Mostly Logseq is not reachable, and the recall says so already (or is
+  // about to).
+  const videoError =
+    recall.error || (recall.loading && !recall.result) ? null : (video?.error ?? null);
+  const showVideo = !!videoError || (!!video && hasVideoRows(video));
+  // Nothing at all only once all are known: no empty state that flashes
   // before the results.
-  const settled = status !== 'loading' && !recall.loading;
+  const settled = status !== 'loading' && !recall.loading && !video?.loading;
   const unavailable = status === 'unavailable';
+  const hasVideo = !!video?.hasVideo;
+  // Beside the button of the video there is only room for it when it is of use.
+  const showClipSelection =
+    !hasVideo ||
+    canClipSelection ||
+    [clip.clipping, clip.done, clip.error?.action].includes('selection');
+
+  // A moment that was just noted is waiting for its note, under the search.
+  const { clear: clearSearch } = search;
+  const focus = video?.focus;
+  useEffect(() => {
+    if (focus && searching) clearSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only for a new moment
+  }, [focus]);
 
   return (
     <div ref={setRoot} className="flex h-full flex-col bg-background text-foreground">
@@ -389,8 +459,8 @@ export function SidebarPanel({
           />
           <input
             type="search"
-            aria-label="Search Logseq"
-            placeholder="Search Logseq"
+            aria-label={t('sidebar.search.placeholder')}
+            placeholder={t('sidebar.search.placeholder')}
             enterKeyHint="search"
             autoComplete="off"
             spellCheck={false}
@@ -430,19 +500,21 @@ export function SidebarPanel({
           className="mt-2 grid grid-cols-2 gap-2"
           onPointerEnter={onClipActionsPointerEnter}
         >
+          {video && hasVideo && <NoteTimeButton video={video} />}
           <div className="flex min-w-0">
             <ClipButton
               action="page"
               clip={clip}
               icon={FilePlus}
-              label="Clip page"
+              label={t('sidebar.clip.page')}
               disabled={clip.clipping !== null}
               onClick={() => clip.clipPage()}
               split={splitClips}
+              wide={hasVideo}
             />
             {splitClips && (
               <TemplateMenu
-                label="Clip page"
+                label={t('sidebar.clip.pageWithTemplate')}
                 templates={templates}
                 shortcuts={shortcuts}
                 disabled={clip.clipping !== null}
@@ -451,34 +523,46 @@ export function SidebarPanel({
               />
             )}
           </div>
-          <div className="flex min-w-0">
-            <ClipButton
-              action="selection"
-              clip={clip}
-              icon={TextSelect}
-              label="Clip selection"
-              // It stays as it is while it shows that it has clipped, though
-              // the selection it clipped is gone.
-              disabled={clip.clipping !== null || (!canClipSelection && clip.done !== 'selection')}
-              onClick={() => {
-                if (canClipSelection) clip.clipSelection();
-              }}
-              split={splitClips}
-            />
-            {splitClips && (
-              <TemplateMenu
-                label="Clip selection"
-                templates={templates}
-                shortcuts={shortcuts}
-                disabled={clip.clipping !== null || !canClipSelection}
-                container={root}
-                onPick={(templateId) => {
-                  if (canClipSelection) clip.clipSelection(templateId);
+          {showClipSelection && (
+            <div className={`flex min-w-0 ${hasVideo ? 'col-span-2' : ''}`}>
+              <ClipButton
+                action="selection"
+                clip={clip}
+                icon={TextSelect}
+                label={t('sidebar.clip.selection')}
+                // It stays as it is while it shows that it has clipped, though
+                // the selection it clipped is gone.
+                disabled={clip.clipping !== null || (!canClipSelection && clip.done !== 'selection')}
+                onClick={() => {
+                  if (canClipSelection) clip.clipSelection();
                 }}
+                split={splitClips}
+                wide={hasVideo}
               />
-            )}
-          </div>
+              {splitClips && (
+                <TemplateMenu
+                  label={t('sidebar.clip.selectionWithTemplate')}
+                  templates={templates}
+                  shortcuts={shortcuts}
+                  disabled={clip.clipping !== null || !canClipSelection}
+                  container={root}
+                  onPick={(templateId) => {
+                    if (canClipSelection) clip.clipSelection(templateId);
+                  }}
+                />
+              )}
+            </div>
+          )}
         </div>
+        {video?.noteError && (
+          <p
+            id={NOTE_TIME_ERROR_ID}
+            role="alert"
+            className="mt-2 whitespace-pre-line break-words text-xs text-destructive"
+          >
+            {video.noteError}
+          </p>
+        )}
         {clip.error && (
           <p
             id="clip-error"
@@ -490,12 +574,12 @@ export function SidebarPanel({
         )}
       </header>
 
-      {notice && (
+      {(notice ?? video?.seekError) && (
         <div
           role="status"
           className="border-b bg-accent/50 px-4 py-2 text-sm text-muted-foreground"
         >
-          {notice}
+          {notice ?? video?.seekError}
         </div>
       )}
 
@@ -508,6 +592,15 @@ export function SidebarPanel({
       {/* Hidden, not taken out, while a search is shown: a note being edited
           and the scroll position are still there after it. */}
       <main hidden={searching} className={MAIN_CLASS}>
+        {video && <VideoTimeline video={video} visible={!searching} />}
+        {videoError && video && (
+          <div className="-mx-1.5">
+            <ErrorRow message={videoError} onRetry={video.retry} />
+          </div>
+        )}
+
+        {showVideo && (showHighlights || showRecall) && <PartSeparator />}
+
         {showHighlights && (
           <section aria-label="Highlights">
             <HighlightList
@@ -521,14 +614,21 @@ export function SidebarPanel({
         )}
 
         {showHighlights && showRecall && (
-          <div role="separator" className="-mx-3 my-2.5 h-px bg-border" />
+          <PartSeparator />
         )}
 
         {showRecall && (
           // Rows keep their hover padding; their text lines up with the highlights.
           <section aria-label="In Logseq" className="-mx-1.5" onClick={openWebLinksInNewTab}>
             {recall.error ? (
-              <ErrorRow message={recall.error} onRetry={onRetryRecall} />
+              <ErrorRow
+                message={recall.error}
+                onRetry={() => {
+                  onRetryRecall();
+                  // Its own message gave way to this one.
+                  if (video?.error) video.retry();
+                }}
+              />
             ) : (
               recallResult && (
                 <LogseqResultList
@@ -542,7 +642,7 @@ export function SidebarPanel({
           </section>
         )}
 
-        {!showHighlights && !showRecall && settled && (
+        {!showVideo && !showHighlights && !showRecall && settled && (
           <EmptyState>
             {unavailable ? t('sidebar.empty.unavailable') : t('sidebar.empty.nothingYet')}
           </EmptyState>

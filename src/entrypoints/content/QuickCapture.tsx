@@ -9,7 +9,7 @@ import logo from '../../assets/img/logo.png?inline';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { sendMessage } from '@/types/messaging';
 import { HighlightManager } from '@/utils/highlight-manager';
-import { highlightClippedTextItem } from '@/utils/storage';
+import { highlightClippedTextItem, inPageSidebarOpenItem } from '@/utils/storage';
 import { ThemedHighlightCommentPopup } from '@/components/HighlightCommentPopup';
 import type { HighlightData } from '@/types/highlight';
 import { contentEvents } from '@/utils/content-events';
@@ -26,6 +26,7 @@ import { linkFromClip, type LogseqLink } from '@/types/annotation';
 import { ClipToast } from './ClipToast';
 import { ClipPicker } from './ClipPicker';
 import { confirmActivePicker, openClipPicker } from './clip-picker';
+import { noteVideoMoment, readVideo } from './video';
 import { defaultTemplateIdItem, enableClipNoteFloatButtonItem, templates } from '@/utils/storage';
 import { pickerCandidates, skipPicker } from '@/utils/template-choice';
 import { useTranslation } from '@/i18n/react';
@@ -260,14 +261,39 @@ export const onQuickCaptureImage = async ({
   return runImageClipCommand(data.srcUrl, data);
 };
 
+/** The sidebar drawn on the page is open, with no full screen element over it. */
+const inPageSidebarInView = async (): Promise<boolean> => {
+  const { fullscreenElement } = document;
+  if (fullscreenElement && !fullscreenElement.contains(document.body)) return false;
+  return inPageSidebarOpenItem.getValue().catch(() => false);
+};
+
+/**
+ * The clip shortcut on a video: like a clip started in the page, the page says
+ * how it went (ClipToast, ClipError). Not that it went well when the timeline
+ * of the in-page sidebar shows it: the toast would cover that.
+ */
+const noteVideoInPage = async (): Promise<void> => {
+  try {
+    const moment = await noteVideoMoment();
+    if (!(await inPageSidebarInView())) contentEvents.emit('videoNoted', moment);
+  } catch (error) {
+    log.error('[QuickCapture] Noting the time failed', error);
+    contentEvents.emit('clipFailed', { message: clipErrorMessage(error) });
+  }
+};
+
 /**
  * The clip shortcut and the float button: the picker panel when more than one
  * template is on offer (the ones whose rules match the page, the default and
  * the pinned ones), else the clip is saved at once, as it always was. The shortcut again while the panel is up
- * saves with the highlighted template.
+ * saves with the highlighted template. On a video page, without a selection,
+ * it notes the time of the video instead.
  */
 export const runPickedClip = async (): Promise<void> => {
   if (confirmActivePicker()) return;
+  // Before anything is awaited: the time is the one the shortcut was pressed at.
+  if (!hasClippableSelection() && readVideo()) return noteVideoInPage();
   const [list, defaultId] = await Promise.all([
     templates.getValue(),
     defaultTemplateIdItem.getValue(),
