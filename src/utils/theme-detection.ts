@@ -233,8 +233,9 @@ function detectSiteSpecificDarkMode(): Theme | null {
   // YouTube
   if (hostname.includes('youtube.')) {
     log.debug('[Theme Detection] Detecting YouTube theme...');
+    // Its stylesheet goes by `html[dark]`, whatever the value.
     const isDark =
-      document.documentElement.getAttribute('dark') === 'true' ||
+      document.documentElement.hasAttribute('dark') ||
       document.body.classList.contains('dark');
     log.debug(
       '[Theme Detection] YouTube result:',
@@ -422,6 +423,7 @@ export function setupThemeChangeListeners(
       'data-color-scheme',
       'data-color-mode',
       'data-dark',
+      'dark',
       'theme',
       'style',
     ],
