@@ -34,7 +34,7 @@ interface NoteBlockClient {
 }
 
 /** The HTTP API reports a failure as a 200 response carrying `{ error }`. */
-const throwIfError = (result: unknown) => {
+export const throwIfError = (result: unknown) => {
   if (result && typeof result === 'object' && 'error' in result) {
     throw new Error(String((result as { error: unknown }).error));
   }

@@ -8,6 +8,7 @@ import type { WrittenClip } from './clip-blocks';
 import type { GroupRequest } from './clip-group';
 import type { NoteBlockApi } from './note-blocks';
 import type { ImageAssetStore } from './image-assets';
+import type { GraphPage, TextOnPage } from './page-blocks';
 
 export interface LogseqClientInterface {
   getGraph(): any;
@@ -80,6 +81,17 @@ export interface LogseqServiceInterface extends NoteBlockApi, ImageAssetStore {
     uuid: string,
     marker: string,
   ): Promise<ChangeBlockMarkerResult>;
+  /**
+   * Every block whose text contains `text` (case-sensitive), in no order. Asks
+   * the graph itself, not the search index, so a block just written is there.
+   */
+  blocksWith(text: string): Promise<TextOnPage[]>;
+  /**
+   * The page `name`, made when it is missing. `properties` go on a page made
+   * here, on a file graph only: a property of a DB graph is a typed entity that
+   * other pages share, and we do not add those to the user's graph.
+   */
+  openPage(name: string, properties: Record<string, string>): Promise<GraphPage>;
   /** Pages mentioning a search engine query, see recall/recall.ts. */
   recall(query: string, options?: RecallOptions): Promise<RecallResult>;
 }

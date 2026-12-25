@@ -15,6 +15,7 @@ import { recall, type RecallOptions } from '../recall/recall';
 import { FileRecallSource } from '../recall/file-source';
 import { moreBlocks } from './more-blocks';
 import { createFileImageStore } from './image-store';
+import { apiPage, blocksWithQuery, readTextRows } from '../page-blocks';
 import type { ImageFile } from '../image-assets';
 import {
   mentionsScope,
@@ -291,6 +292,25 @@ export default class LogseqService implements LogseqServiceInterface {
       },
       target,
     );
+  }
+
+  public async blocksWith(text: string) {
+    return readTextRows(
+      await this.client.datascriptQuery(
+        blocksWithQuery(text, {
+          text: ':block/content',
+          pageName: ':block/original-name',
+          pageRef: ':block/original-name',
+        }),
+      ),
+    );
+  }
+
+  public async openPage(name: string, properties: Record<string, string>) {
+    const page =
+      (await this.client.getPage({ name })) ??
+      (await this.client.createPage(name, properties));
+    return apiPage(page, 'originalName');
   }
 
   /**

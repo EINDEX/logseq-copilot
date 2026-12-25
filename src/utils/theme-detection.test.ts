@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { detectTheme } from './theme-detection';
+import { detectTheme, setupThemeChangeListeners } from './theme-detection';
 
 const prefersDark = (dark: boolean) =>
   vi.spyOn(window, 'matchMedia').mockReturnValue({
@@ -73,5 +73,35 @@ describe('detectTheme on GitHub', () => {
 
     prefersDark(false);
     expect(detectTheme()).toBe('light');
+  });
+});
+
+describe('detectTheme on YouTube', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.removeAttribute('dark');
+    setURL('http://localhost:3000/');
+  });
+
+  it.each(['', 'true'])('is dark with the dark attribute, here "%s"', (value) => {
+    setURL('https://www.youtube.com/watch?v=abc');
+    prefersDark(false);
+    document.documentElement.setAttribute('dark', value);
+    expect(detectTheme()).toBe('dark');
+  });
+
+  it('is light without it, whatever the system prefers', () => {
+    setURL('https://www.youtube.com/watch?v=abc');
+    prefersDark(true);
+    expect(detectTheme()).toBe('light');
+  });
+
+  it('follows the attribute as the theme is switched', async () => {
+    setURL('https://www.youtube.com/watch?v=abc');
+    const changed = vi.fn();
+    const stop = setupThemeChangeListeners(changed);
+    document.documentElement.setAttribute('dark', '');
+    await vi.waitFor(() => expect(changed).toHaveBeenLastCalledWith('dark'));
+    stop();
   });
 });

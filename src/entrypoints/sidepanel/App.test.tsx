@@ -38,6 +38,7 @@ import { DONE_MS } from '@/hooks/use-clip-actions';
 import log from '@/utils/logger';
 import type { HighlightData, TextHighlightData } from '@/types/highlight';
 import type { LogseqBlockType, LogseqSearchResult } from '@/types/logseqBlock';
+import { lastNotedMomentItem } from '@/utils/storage';
 
 const WINDOW_ID = 10;
 
@@ -718,6 +719,70 @@ describe('sidepanel App', () => {
         'https://one.example/page',
         'https://one.example/page',
       ]);
+    });
+  });
+
+  describe('a video', () => {
+    const VIDEO = 'https://www.youtube.com/watch?v=abc';
+    let entries: { uuid: string; seconds: number; notes: string[] }[];
+
+    beforeEach(() => {
+      entries = [{ uuid: 'm1', seconds: 195, notes: ['first note'] }];
+      tabs[1] = makeTab({ url: `${VIDEO}&list=PL1` });
+      sendMessage.mockImplementation(async (type: string) => {
+        if (type === 'content:videoState') return { url: VIDEO, seconds: 1082 };
+        if (type === 'logseq:videoTimeline') return entries;
+        return true;
+      });
+    });
+
+    it('is read, noted and moved in the page of the active tab', async () => {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Note 18:02' }));
+      expect(sendMessage).toHaveBeenCalledWith('content:noteVideoMoment', undefined, 1);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Jump to 03:15' }));
+      expect(sendMessage).toHaveBeenCalledWith(
+        'content:seekVideo',
+        { url: VIDEO, seconds: 195 },
+        1,
+      );
+      expect(sendMessage).toHaveBeenCalledWith('logseq:videoTimeline', { url: VIDEO });
+    });
+
+    it('goes from the shortcut to a note with the keyboard alone', async () => {
+      const focusWindow = vi.spyOn(window, 'focus').mockImplementation(() => {});
+      render(<App />);
+      await screen.findByText('first note');
+      entries = [...entries, { uuid: 'm2', seconds: 1082, notes: [] }];
+      await act(async () => {
+        await lastNotedMomentItem.setValue({
+          url: VIDEO,
+          seconds: 1082,
+          uuid: 'm2',
+          page: 'A talk',
+          at: 1,
+        });
+      });
+
+      const box = screen.getByRole('textbox', { name: 'Note' });
+      expect(document.activeElement).toBe(box);
+      // The keyboard was with the page.
+      expect(focusWindow).toHaveBeenCalledTimes(1);
+      fireEvent.change(box, { target: { value: 'typed' } });
+      await act(async () => void fireEvent.keyDown(box, { key: 'Enter' }));
+      expect(sendMessage).toHaveBeenCalledWith('logseq:addVideoNote', {
+        uuid: 'm2',
+        note: 'typed',
+      });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull());
+    });
+
+    it('is not looked for on other pages', async () => {
+      tabs[1] = makeTab();
+      render(<App />);
+      await screen.findByText('Nothing for this page yet');
+      expect(sendMessage).not.toHaveBeenCalled();
     });
   });
 

@@ -3,7 +3,7 @@ import { version } from './package.json';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import istanbul from 'vite-plugin-istanbul';
-import { stripRegisteredProperties } from './src/utils/content-css';
+import { remToPx, stripRegisteredProperties } from './src/utils/content-css';
 import { dropUnsupportedSafariKeys } from './src/utils/safari-manifest';
 
 // CI preview builds only (preview.yml, pr-preview.yml; see RELEASING.md), so
@@ -130,8 +130,9 @@ export default defineConfig({
       {
         // WXT lifts every @property rule of the content stylesheet into the
         // <head> of the page the extension runs on. Keep Tailwind's from
-        // reaching the page; extension pages (assets/*.css) keep theirs.
-        name: 'logseq-copilot:content-css-no-page-globals',
+        // reaching the page, and the page's root font size from reaching the
+        // in-page UI; extension pages (assets/*.css) keep theirs.
+        name: 'logseq-copilot:content-css',
         // After Vite's own CSS plugin, which emits the stylesheet in this hook.
         enforce: 'post',
         generateBundle(_, bundle) {
@@ -141,7 +142,9 @@ export default defineConfig({
               fileName.startsWith('content-scripts/') &&
               fileName.endsWith('.css')
             ) {
-              file.source = stripRegisteredProperties(file.source.toString());
+              file.source = remToPx(
+                stripRegisteredProperties(file.source.toString()),
+              );
             }
           }
         },

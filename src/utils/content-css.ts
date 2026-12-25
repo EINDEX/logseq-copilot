@@ -71,3 +71,28 @@ export function stripRegisteredProperties(css: string): string {
     withoutRules.slice(0, open + 1) + defaults + withoutRules.slice(close)
   );
 }
+
+// What a `<number>rem` in it is not a length: comments, strings, `url(...)`,
+// and names (`.mt-\[0\.45rem\]`, `#a1rem`), with their escapes.
+const NOT_A_LENGTH = [
+  /\/\*[\s\S]*?\*\//,
+  /"(?:\\[\s\S]|[^"\\])*"/,
+  /'(?:\\[\s\S]|[^'\\])*'/,
+  /url\(\s*(?!["'\s])(?:\\[\s\S]|[^)\\])*\)/,
+  /(?:#|--|-?(?=[a-z_\\\u0080-\uffff]))(?:\\[0-9a-f]{1,6}\s?|\\[\s\S]|[\w\-\u0080-\uffff])+/,
+]
+  .map(({ source }) => source)
+  .join('|');
+const REM = /(\d+(?:\.\d+)?(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)rem(?![\w-])/.source;
+const REM_TOKENS = new RegExp(`${NOT_A_LENGTH}|${REM}`, 'gi');
+
+/**
+ * Turn every `rem` length of `css` into px, 1rem = 16px. A rem follows the
+ * root element of the page, in a shadow tree too: YouTube's `html{font-size:
+ * 62.5%}` would shrink the in-page UI, but not the px sizes in it.
+ */
+export function remToPx(css: string): string {
+  return css.replace(REM_TOKENS, (token, rem?: string) =>
+    rem === undefined ? token : `${Number((Number(rem) * 16).toFixed(4))}px`,
+  );
+}

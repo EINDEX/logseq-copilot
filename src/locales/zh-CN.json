@@ -34,6 +34,9 @@
     "sync": {
       "clipGone": "该剪藏已从 Logseq 中删除，因此评论没有同步。",
       "graphMismatch": "这条高亮剪藏到了图谱“{{clipped}}”，但 Logseq 中打开的是“{{open}}”。请打开“{{clipped}}”以同步评论。"
+    },
+    "video": {
+      "momentGone": "这个时间点已从 Logseq 中删除，因此笔记没有保存。"
     }
   },
   "common": {
@@ -83,6 +86,10 @@
       "settings": "Logseq Copilot 设置",
       "showMore": "再显示 {{hidden}} 项",
       "showMorePages": "再显示 {{hidden}} 个页面"
+    },
+    "video": {
+      "adPlaying": "广告播放时无法记下时间点。",
+      "noVideo": "这个页面上没有可以记录的视频。"
     }
   },
   "options": {
@@ -394,7 +401,10 @@
         "floatingButton": "悬浮按钮",
         "highlightClippedText": "高亮已剪藏的文字",
         "shortcut": "剪藏快捷键",
-        "title": "剪藏备注"
+        "title": "剪藏备注",
+        "videoNotes": "视频笔记",
+        "videoNotesJournal": "当天日志",
+        "videoNotesPage": "每个视频一页"
       },
       "description": "管理 Logseq Copilot 扩展的各项设置。",
       "experimental": {
@@ -485,6 +495,12 @@
     }
   },
   "sidebar": {
+    "clip": {
+      "page": "剪藏页面",
+      "pageWithTemplate": "用模板剪藏页面",
+      "selection": "剪藏选区",
+      "selectionWithTemplate": "用模板剪藏选区"
+    },
     "empty": {
       "nothingYet": "这个页面还没有内容",
       "unavailable": "无法在此页面使用"
@@ -492,11 +508,14 @@
     "errors": {
       "deleteHighlight": "无法删除高亮",
       "highlightNotFound": "在页面上找不到这条高亮",
+      "jumpVideo": "无法跳转到这个时间",
       "noTab": "没有可剪藏的标签页。",
+      "noteTime": "无法记下时间点",
       "recallFailed": "无法搜索 Logseq",
       "reloadPage": "刷新页面后才能跳转到高亮",
       "saveNote": "无法保存备注",
-      "searchFailed": "搜索失败"
+      "searchFailed": "搜索失败",
+      "videoTimeline": "无法读取本视频的笔记"
     },
     "highlights": {
       "daysAgo": "{{days}} 天前",
@@ -508,6 +527,18 @@
     },
     "pin": {
       "button": "固定"
+    },
+    "search": {
+      "placeholder": "搜索 Logseq"
+    },
+    "video": {
+      "adPlaying": "广告播放中",
+      "addNote": "添加笔记",
+      "heading": "本视频",
+      "jumpTo": "跳转到 {{time}}",
+      "notePlaceholder": "笔记（回车保存）",
+      "noteTime": "记下 {{time}}",
+      "noted": "已记下"
     }
   }
 }

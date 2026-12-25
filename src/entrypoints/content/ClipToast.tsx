@@ -2,25 +2,38 @@ import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { contentEvents } from '@/utils/content-events';
 import { templates } from '@/utils/storage';
+import { formatVideoTime } from '@/utils/video';
 import { zIndex } from '@/utils/z-index';
 import log from '@/utils/logger';
 
 /** How long the confirmation of a clip stays, in ms. */
 export const CLIP_TOAST_MS = 4_000;
 
+interface Saved {
+  page: string;
+  /** The time of a video moment. */
+  time?: string;
+}
+
 /**
  * Where a clip made from the page was saved (shortcut, context menu, float
  * button). Only with two or more templates: with one, a clip is saved as it
- * always was, with no word about it. Inline px, like the clip error: it must not depend on the host
+ * always was, with no word about it. A moment of a video always gets one, with
+ * its time. Inline px, like the clip error: it must not depend on the host
  * page's stylesheet or rem size.
  */
 export const ClipToast = () => {
-  const [page, setPage] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let current = true;
-    const off = contentEvents.on('clipped', ({ result, feedback }) => {
+    const show = (next: Saved) => {
+      setSaved(next);
+      clearTimeout(timer);
+      timer = setTimeout(() => setSaved(null), CLIP_TOAST_MS);
+    };
+    const offClipped = contentEvents.on('clipped', ({ result, feedback }) => {
       if (feedback !== 'page') return;
       void (async () => {
         try {
@@ -30,25 +43,27 @@ export const ClipToast = () => {
           log.debug('[ClipToast] Not shown', error);
           return;
         }
-        setPage(result.page);
-        clearTimeout(timer);
-        timer = setTimeout(() => setPage(null), CLIP_TOAST_MS);
+        show({ page: result.page });
       })();
     });
+    const offVideoNoted = contentEvents.on('videoNoted', ({ page, seconds }) =>
+      show({ page, time: formatVideoTime(seconds) }),
+    );
     return () => {
       current = false;
-      off();
+      offClipped();
+      offVideoNoted();
       clearTimeout(timer);
     };
   }, []);
 
-  if (page === null) return null;
+  if (!saved) return null;
 
   return (
     <div
       role="status"
       data-clip-toast
-      onClick={() => setPage(null)}
+      onClick={() => setSaved(null)}
       style={{
         position: 'fixed',
         right: '16px',
@@ -75,6 +90,21 @@ export const ClipToast = () => {
         strokeWidth={2.5}
         style={{ flex: 'none', color: 'var(--primary)' }}
       />
+      {saved.time && (
+        <span
+          data-clip-toast-time
+          style={{
+            flex: 'none',
+            padding: '2px 6px',
+            borderRadius: '5px',
+            background: 'color-mix(in oklab, var(--highlight) 32%, transparent)',
+            font: '600 12px/16px ui-monospace, SFMono-Regular, Menlo, monospace',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {saved.time}
+        </span>
+      )}
       <span
         data-clip-toast-page
         style={{
@@ -84,7 +114,7 @@ export const ClipToast = () => {
           whiteSpace: 'nowrap',
         }}
       >
-        {page}
+        {saved.page}
       </span>
     </div>
   );

@@ -30,6 +30,10 @@ const service = vi.hoisted(() => ({
   })),
   getGraph: vi.fn(async () => 'test graph'),
   changeBlockMarker: vi.fn(),
+  blocksWith: vi.fn(async (): Promise<unknown[]> => []),
+  openPage: vi.fn(async (name: string) => ({ name, ref: name, journal: false })),
+  readBlock: vi.fn(async (): Promise<unknown> => ({ texts: [], hasChildren: false })),
+  insertChildBlock: vi.fn(async () => ({ uuid: 'note' })),
   recall: vi.fn(),
   search: vi.fn(),
   urlSearch: vi.fn(),
@@ -42,6 +46,7 @@ const service = vi.hoisted(() => ({
     getUserConfig: vi.fn(),
     appendBlock: vi.fn(),
     getBlockViaUuid: vi.fn(),
+    getPageBlocksTree: vi.fn(async (): Promise<unknown> => null),
   },
 }));
 
@@ -151,6 +156,62 @@ describe('service errors reach the sender with a readable message', () => {
     }).catch((e) => e);
 
     expect(err.message).toBe(CannotConnectWithLogseq.msg);
+  });
+});
+
+describe('the notes of a video', () => {
+  const url = 'https://www.youtube.com/watch?v=videoAAAAAA';
+  const link = `[03:15](${url}&t=195)`;
+
+  test('logseq:noteVideoMoment writes the moment and answers with its block', async () => {
+    service.client.getUserConfig.mockResolvedValue({ preferredDateFormat: 'yyyy-MM-dd' });
+    service.client.appendBlock.mockImplementation(async (_page, content) => ({ uuid: content }));
+
+    const noted = await sendMessage('logseq:noteVideoMoment', {
+      url: `${url}&list=PL1`,
+      title: 'A talk',
+      seconds: 195,
+    });
+
+    expect(noted).toEqual({ url, seconds: 195, uuid: link, page: 'A talk' });
+  });
+
+  test('logseq:videoTimeline reads the moments', async () => {
+    service.blocksWith.mockResolvedValueOnce([
+      { text: link, page: { name: 'A talk', ref: 'A talk', journal: false } },
+    ]);
+    service.client.getPageBlocksTree.mockResolvedValueOnce([
+      { uuid: 'm1', content: link, children: [{ uuid: 'n1', content: 'a note' }] },
+    ]);
+
+    expect(await sendMessage('logseq:videoTimeline', { url })).toEqual([
+      { uuid: 'm1', seconds: 195, notes: ['a note'] },
+    ]);
+  });
+
+  test('logseq:videoTimeline rejects with a readable message', async () => {
+    service.blocksWith.mockRejectedValueOnce(new LogseqError(CannotConnectWithLogseq));
+
+    const err = await sendMessage('logseq:videoTimeline', { url }).catch((e) => e);
+
+    expect(err.message).toBe(CannotConnectWithLogseq.msg);
+  });
+
+  test('logseq:addVideoNote adds a block below the moment', async () => {
+    await sendMessage('logseq:addVideoNote', { uuid: 'm1', note: 'a note' });
+
+    expect(service.insertChildBlock).toHaveBeenCalledWith('m1', 'a note');
+  });
+
+  test('logseq:addVideoNote rejects when the moment is gone', async () => {
+    service.readBlock.mockResolvedValueOnce(null);
+
+    const err = await sendMessage('logseq:addVideoNote', { uuid: 'm1', note: 'x' }).catch(
+      (e) => e,
+    );
+
+    expect(err.message).toBe('This time is gone from Logseq, so the note was not saved.');
+    expect(service.insertChildBlock).not.toHaveBeenCalled();
   });
 });
 

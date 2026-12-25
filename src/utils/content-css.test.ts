@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { stripRegisteredProperties } from './content-css';
+import { remToPx, stripRegisteredProperties } from './content-css';
 
 // Shaped like the Tailwind v4 output of globals.css.
 const TAILWIND_CSS = [
@@ -79,6 +79,42 @@ describe('stripRegisteredProperties', () => {
   });
 });
 
+describe('remToPx', () => {
+  it.each([
+    ['a{font-size:1rem}', 'a{font-size:16px}'],
+    ['a{--spacing:.25rem;--radius:0.65rem}', 'a{--spacing:4px;--radius:10.4px}'],
+    ['a{margin:-1rem -.5rem +2rem 0rem}', 'a{margin:-16px -8px +32px 0px}'],
+    [
+      'a{width:calc(var(--w) + 1rem + 2px);top:calc(-1*(1rem - .125rem))}',
+      'a{width:calc(var(--w) + 16px + 2px);top:calc(-1*(16px - 2px))}',
+    ],
+    ['a{width:1REM;height:1e1rem}', 'a{width:16px;height:160px}'],
+    ['@media (min-width:40rem){a{top:0}}', '@media (min-width:640px){a{top:0}}'],
+    ['@container (width>=24rem){a{top:0}}', '@container (width>=384px){a{top:0}}'],
+  ])('%s', (css, expected) => {
+    expect(remToPx(css)).toBe(expected);
+  });
+
+  it('changes the value of an arbitrary class, not its name', () => {
+    expect(remToPx('.mt-\\[0\\.45rem\\]{margin-top:.45rem}')).toBe(
+      '.mt-\\[0\\.45rem\\]{margin-top:7.2px}',
+    );
+    expect(remToPx('.w-\\[calc\\(var\\(--w\\)\\+1rem\\)\\]{width:1rem}')).toBe(
+      '.w-\\[calc\\(var\\(--w\\)\\+1rem\\)\\]{width:16px}',
+    );
+  });
+
+  it.each([
+    'a{width:10px;height:2em;margin:1remx;top:var(--gap-1rem)}',
+    '.a1rem,.a-1rem,#x1rem,.\\31 5rem{color:#123}',
+    'a{content:"1rem \\" 2rem";quotes:\'1rem\'}',
+    'a{background:url(img/1rem.png) url( a\\)1rem.png ) url("1rem.png")}',
+    '/* 1rem */a{top:0}',
+  ])('leaves %s alone', (css) => {
+    expect(remToPx(css)).toBe(css);
+  });
+});
+
 // WXT appends the @property rules of the content stylesheet to the <head> of
 // every page the extension runs on. Run `pnpm build` first; skipped without a
 // build.
@@ -101,4 +137,10 @@ describe('built content script stylesheet', () => {
       );
     },
   );
+
+  it.skipIf(!existsSync(builtContentCss))('has no length in rem', () => {
+    const css = readFileSync(builtContentCss, 'utf8');
+
+    expect(remToPx(css) === css).toBe(true);
+  });
 });

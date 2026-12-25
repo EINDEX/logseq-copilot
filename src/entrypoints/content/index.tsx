@@ -14,6 +14,7 @@ import mountQuickCapture, {
   trackContextMenu,
 } from './QuickCapture';
 import { onFetchImage } from './page-image';
+import { onNoteVideoMoment, onSeekVideo, readVideo } from './video';
 import { CustomSearchEngine } from './searchingEngines/searchingEngines';
 import { keepOnPage } from './searchingEngines/keep-on-page';
 import { onMessage } from '@/types/messaging';
@@ -90,6 +91,11 @@ export default defineContentScript({
     onMessage('content:scrollToHighlight', async (message) => {
       return HighlightManager.getInstance().scrollToHighlight(message.data.id);
     });
+
+    // From the browser sidebar: the video of this page.
+    onMessage('content:videoState', () => readVideo());
+    onMessage('content:noteVideoMoment', onNoteVideoMoment);
+    onMessage('content:seekVideo', onSeekVideo);
 
     // From the background, "Save images to Logseq": an image of a clip, as
     // this page gets it.

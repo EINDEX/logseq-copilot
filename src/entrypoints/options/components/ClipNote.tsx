@@ -3,7 +3,13 @@ import { Label } from '@/components/ui/label';
 import { useSettings } from '@/hooks/use-settings';
 import { useTranslation } from '@/i18n/react';
 import { PageSection } from './page-layout';
+import { segmentClass, segmentedGroupClass } from './segmented';
 import { ShortcutRecorder } from './ShortcutRecorder';
+
+const VIDEO_NOTE_LOCATIONS = [
+  ['videoPage', 'options.settings.clipNote.videoNotesPage'],
+  ['journal', 'options.settings.clipNote.videoNotesJournal'],
+] as const;
 
 
 export const ClipNoteOptions = () => {
@@ -12,6 +18,7 @@ export const ClipNoteOptions = () => {
   const updateConfig = (key: string, value: string | boolean) => {
     updateSettings({ [key]: value });
   };
+  const videoNoteLocation = logseqConfig?.videoNoteLocation ?? 'videoPage';
 
   return (
     <PageSection title={t('options.settings.clipNote.title')}>
@@ -33,6 +40,25 @@ export const ClipNoteOptions = () => {
 
         <Label htmlFor="clip-shortcut">{t('options.settings.clipNote.shortcut')}</Label>
         <ShortcutRecorder />
+
+        <Label id="video-notes-label">{t('options.settings.clipNote.videoNotes')}</Label>
+        <div
+          role="group"
+          aria-labelledby="video-notes-label"
+          className={`${segmentedGroupClass} justify-self-start`}
+        >
+          {VIDEO_NOTE_LOCATIONS.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={videoNoteLocation === value}
+              onClick={() => updateConfig('videoNoteLocation', value)}
+              className={segmentClass(videoNoteLocation === value)}
+            >
+              {t(label)}
+            </button>
+          ))}
+        </div>
       </div>
     </PageSection>
   );

@@ -34,6 +34,9 @@
     "sync": {
       "clipGone": "The clip is gone from Logseq, so the comment was not synced.",
       "graphMismatch": "This highlight was clipped to the graph \"{{clipped}}\", but \"{{open}}\" is open in Logseq. Open \"{{clipped}}\" to sync the comment."
+    },
+    "video": {
+      "momentGone": "This time is gone from Logseq, so the note was not saved."
     }
   },
   "common": {
@@ -83,6 +86,10 @@
       "settings": "Logseq Copilot settings",
       "showMore": "Show {{hidden}} more",
       "showMorePages": "Show {{hidden}} more pages"
+    },
+    "video": {
+      "adPlaying": "Can't note a time while an ad is playing.",
+      "noVideo": "No video to note on this page."
     }
   },
   "options": {
@@ -396,7 +403,10 @@
         "floatingButton": "Floating Button",
         "highlightClippedText": "Highlight clipped text",
         "shortcut": "Clip Shortcut",
-        "title": "Clip Note"
+        "title": "Clip Note",
+        "videoNotes": "Video Notes",
+        "videoNotesJournal": "Today's journal",
+        "videoNotesPage": "One page per video"
       },
       "description": "Configure your Logseq Copilot extension settings.",
       "experimental": {
@@ -487,6 +497,12 @@
     }
   },
   "sidebar": {
+    "clip": {
+      "page": "Clip page",
+      "pageWithTemplate": "Clip page with a template",
+      "selection": "Clip selection",
+      "selectionWithTemplate": "Clip selection with a template"
+    },
     "empty": {
       "nothingYet": "Nothing for this page yet",
       "unavailable": "Not available on this page"
@@ -494,11 +510,14 @@
     "errors": {
       "deleteHighlight": "Couldn't delete the highlight",
       "highlightNotFound": "Couldn't find this highlight on the page",
+      "jumpVideo": "Couldn't jump to this time",
       "noTab": "No tab to clip.",
+      "noteTime": "Couldn't note the time",
       "recallFailed": "Couldn't search Logseq",
       "reloadPage": "Reload the page to jump to highlights",
       "saveNote": "Couldn't save the note",
-      "searchFailed": "Search failed"
+      "searchFailed": "Search failed",
+      "videoTimeline": "Couldn't read the notes of this video"
     },
     "highlights": {
       "daysAgo": "{{days}}d ago",
@@ -510,6 +529,18 @@
     },
     "pin": {
       "button": "Pin"
+    },
+    "search": {
+      "placeholder": "Search Logseq"
+    },
+    "video": {
+      "adPlaying": "Ad playing",
+      "addNote": "Add a note",
+      "heading": "This video",
+      "jumpTo": "Jump to {{time}}",
+      "notePlaceholder": "Note (Enter to save)",
+      "noteTime": "Note {{time}}",
+      "noted": "Noted"
     }
   }
 }
