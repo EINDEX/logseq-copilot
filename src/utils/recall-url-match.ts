@@ -208,6 +208,9 @@ export const canonicalUrl = (url: URL, opts: UrlMatchOptions): URL | undefined =
 const URL_IN_TEXT =
   /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>"'`()[\]\\\u0080-￿]*)?/gi;
 
+/** The end of a Logseq macro around the URL: `{{video https://...}}`. */
+const MACRO_END = /\}\}.*$/;
+
 /** Punctuation that ends a sentence, not a URL. */
 const TRAILING = /[.,;:!?]+$/;
 
@@ -236,7 +239,7 @@ interface UrlInText {
 const urlsIn = (content: string): UrlInText[] => {
   const urls: UrlInText[] = [];
   for (const match of content.matchAll(URL_IN_TEXT)) {
-    const raw = match[0];
+    const raw = match[0].replace(MACRO_END, '');
     const parsed = toUrl(raw.replace(TRAILING, ''));
     if (parsed) urls.push({ url: parsed, cut: cutShort(content, match.index + raw.length) });
   }

@@ -246,6 +246,15 @@ describe('Bilibili', () => {
   });
 });
 
+describe('a URL in a Logseq macro', () => {
+  const href = 'https://www.youtube.com/watch?v=aaa';
+  test('ends where the macro ends', () => {
+    expect(matches('{{video https://www.youtube.com/watch?v=aaa}}', href, YT)).toBe(true);
+    expect(matches('{{video https://www.youtube.com/watch?v=bbb}}', href, YT)).toBe(false);
+    expect(matches('{{video https://youtu.be/bbb}} text', href, YT)).toBe(false);
+  });
+});
+
 describe('Hacker News', () => {
   const href = 'https://news.ycombinator.com/item?id=111';
   test('compares the item id', () => {
